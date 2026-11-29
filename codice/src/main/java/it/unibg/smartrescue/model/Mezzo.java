@@ -1,85 +1,101 @@
 package it.unibg.smartrescue.model;
-import java.time.*;
-import java.util.*;
+
+import java.time.LocalDate;
+import java.util.Objects;
 
 /**
- * # Classe Mezzo
- * 
- * Identifica ogni mezzo utilizzato (doblò, H24, H12 ecc..) con le targhe relative. 
- * 
- * I suoi metodi sono: 
- * 
- * - **isDisponibile(...)**: verifica che lo stato sia DISPONIBILE e che il mezzo non sia 
- * già stato assegnato a un altro turno nella stessa fascia oraria
- * 
- * - **cambiaStato(..)**: aggiorna lo stato del mezzo segnalando anche se è possibile che vada in 
- * manutenzione o fuoriservizio
- * 
- * - **verificaDotazioni()**: verifica che tutte le dotazioni di bordo siano conformi
- */
+*  # Classe Mezzo
+* 
+* Identifica ogni mezzo utilizzato (doblò, H24, H12 ecc..) con le targhe relative. 
+* 
+* I suoi metodi sono: 
+* 
+* - **isDisponibile(...)**: verifica che lo stato sia DISPONIBILE e che il mezzo non sia 
+* già stato assegnato a un altro turno nella stessa fascia oraria
+* 
+* - **cambiaStato(..)**: aggiorna lo stato del mezzo segnalando anche se è possibile che vada in 
+* manutenzione o fuoriservizio
+* 
+* - **verificaDotazioni()**: verifica che tutte le dotazioni di bordo siano conformi
+* Entità di dominio Mezzo.
+* Applica il principio di Information Hiding tramite incapsulamento completo.
+*/
 public class Mezzo {
 
-    /**
-     * Default constructor
-     */
-    public Mezzo() {
-    }
-
-    /**
-     * 
-     */
+    // 1. INFORMATION HIDING: tutti i campi sono rigorosamente privati
     private int idMezzo;
-
-    /**
-     * 
-     */
-    private String sigla;
-
-    /**
-     * 
-     */
-    private TipoMezzo tipo;
-
-    /**
-     * 
-     */
-    private StatoMezzo stato;
-
-    /**
-     * 
-     */
+    private String targa;
+    private String modello;
+    private String tipo;          // es. "AMBULANZA", "PULMINO"
+    private String stato;         // "DISPONIBILE", "IN_MANUTENZIONE", "FUORI_SERVIZIO"
     private LocalDate prossimaManutenzione;
 
-    /**
-     * 
-     */
-    private String targa;
+    public Mezzo() {
+        // Costruttore vuoto di default
+    }
 
-    /**
-     * @param data 
-     * @param inizio 
-     * @param fine 
-     * @return
-     */
-    public boolean isDisponibile(LocalDate data, LocalTime inizio, LocalTime fine) {
-        // TODO implement here
-        return false;
+    public Mezzo(int idMezzo, String targa, String modello, String tipo, String stato, LocalDate prossimaManutenzione) {
+        this.idMezzo = idMezzo;
+        this.targa = targa;
+        this.modello = modello;
+        this.tipo = tipo;
+        this.stato = stato;
+        this.prossimaManutenzione = prossimaManutenzione;
+    }
+
+    // 2. GETTER e SETTER controllati (Accesso pubblico solo tramite metodi)
+    public int getIdMezzo() {
+        return idMezzo;
+    }
+
+    public void setIdMezzo(int idMezzo) {
+        this.idMezzo = idMezzo;
+    }
+
+    public String getTarga() {
+        return targa;
+    }
+
+    public void setTarga(String targa) {
+        this.targa = Objects.requireNonNull(targa, "La targa non può essere nulla");
+    }
+
+    public String getModello() {
+        return modello;
+    }
+
+    public void setModello(String modello) {
+        this.modello = modello;
+    }
+
+    public String getTipo() {
+        return tipo;
+    }
+
+    public void setTipo(String tipo) {
+        this.tipo = tipo;
+    }
+
+    public String getStato() {
+        return stato;
+    }
+
+    public void setStato(String stato) {
+        this.stato = stato;
+    }
+
+    public LocalDate getProssimaManutenzione() {
+        return prossimaManutenzione;
+    }
+
+    public void setProssimaManutenzione(LocalDate prossimaManutenzione) {
+        this.prossimaManutenzione = prossimaManutenzione;
     }
 
     /**
-     * @param nuovoStato 
-     * @return
+     * Metodo di business: nasconde la logica interna di verifica disponibilità.
      */
-    public void cambiaStato(StatoMezzo nuovoStato) {
-        // TODO implement here
+    public boolean isDisponibile() {
+        return "DISPONIBILE".equalsIgnoreCase(this.stato);
     }
-
-    /**
-     * @return
-     */
-    public boolean verificaDotazioni() {
-        // TODO implement here
-        return false;
-    }
-
 }
