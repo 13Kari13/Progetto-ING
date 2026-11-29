@@ -1,49 +1,77 @@
 package it.unibg.smartrescue.model;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 /**
-*  # Classe Mezzo
-* 
-* Identifica ogni mezzo utilizzato (doblò, H24, H12 ecc..) con le targhe relative. 
-* 
-* I suoi metodi sono: 
-* 
-* - **isDisponibile(...)**: verifica che lo stato sia DISPONIBILE e che il mezzo non sia 
-* già stato assegnato a un altro turno nella stessa fascia oraria
-* 
-* - **cambiaStato(..)**: aggiorna lo stato del mezzo segnalando anche se è possibile che vada in 
-* manutenzione o fuoriservizio
-* 
-* - **verificaDotazioni()**: verifica che tutte le dotazioni di bordo siano conformi
-* Entità di dominio Mezzo.
-* Applica il principio di Information Hiding tramite incapsulamento completo.
-*/
+ * Entità di dominio Mezzo.
+ * Gestisce lo stato operativo della flotta e le dotazioni sanitarie di bordo.
+ */
 public class Mezzo {
 
-    // 1. INFORMATION HIDING: tutti i campi sono rigorosamente privati
     private int idMezzo;
     private String targa;
     private String modello;
-    private String tipo;          // es. "AMBULANZA", "PULMINO"
-    private String stato;         // "DISPONIBILE", "IN_MANUTENZIONE", "FUORI_SERVIZIO"
+    private TipoMezzo tipo;
+    private StatoMezzo stato;
     private LocalDate prossimaManutenzione;
+    private List<Dotazione> dotazioni = new ArrayList<>();
 
+    // Costruttore vuoto
     public Mezzo() {
-        // Costruttore vuoto di default
     }
 
-    public Mezzo(int idMezzo, String targa, String modello, String tipo, String stato, LocalDate prossimaManutenzione) {
-        this.idMezzo = idMezzo;
-        this.targa = targa;
+    // Costruttore SENZA ID (usato per registrare nuovi mezzi prima dell'inserimento nel DB)
+    public Mezzo(String targa, String modello, TipoMezzo tipo, StatoMezzo stato, LocalDate prossimaManutenzione) {
+        this.targa = Objects.requireNonNull(targa, "La targa non può essere nulla");
         this.modello = modello;
         this.tipo = tipo;
-        this.stato = stato;
+        this.stato = stato != null ? stato : StatoMezzo.DISPONIBILE;
         this.prossimaManutenzione = prossimaManutenzione;
     }
 
-    // 2. GETTER e SETTER controllati (Accesso pubblico solo tramite metodi)
+    // Costruttore CON ID (usato dal DAO quando recupera un mezzo esistente da SQLite)
+    public Mezzo(int idMezzo, String targa, String modello, TipoMezzo tipo, StatoMezzo stato, LocalDate prossimaManutenzione) {
+        this(targa, modello, tipo, stato, prossimaManutenzione);
+        this.idMezzo = idMezzo;
+    }
+
+    /**
+     * Verifica se il mezzo è operativo e idoneo per un turno.
+     * Rispetta la regola FUN.31: non disponibile se in manutenzione, fuori servizio o dotazioni carenti.
+     */
+    public boolean isDisponibile(LocalDate data, LocalTime inizio, LocalTime fine) {
+        if (this.stato != StatoMezzo.DISPONIBILE) {
+            return false;
+        }
+        return verificaDotazioni();
+    }
+
+    /**
+     * Cambia lo stato operativo del mezzo (es. passa a IN_MANUTENZIONE o FUORI_SERVIZIO).
+     */
+    public void cambiaStato(StatoMezzo nuovoStato) {
+        this.stato = Objects.requireNonNull(nuovoStato, "Il nuovo stato non può essere nullo");
+    }
+
+    /**
+     * Controlla che tutte le dotazioni a bordo siano conformi (es. ossigeno sopra soglia).
+     */
+    public boolean verificaDotazioni() {
+        if (dotazioni == null || dotazioni.isEmpty()) {
+            return true;
+        }
+        for (Dotazione d : dotazioni) {
+            if (d != null && !d.isConforme()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public int getIdMezzo() {
         return idMezzo;
     }
@@ -68,19 +96,19 @@ public class Mezzo {
         this.modello = modello;
     }
 
-    public String getTipo() {
+    public TipoMezzo getTipo() {
         return tipo;
     }
 
-    public void setTipo(String tipo) {
+    public void setTipo(TipoMezzo tipo) {
         this.tipo = tipo;
     }
 
-    public String getStato() {
+    public StatoMezzo getStato() {
         return stato;
     }
 
-    public void setStato(String stato) {
+    public void setStato(StatoMezzo stato) {
         this.stato = stato;
     }
 
@@ -92,10 +120,11 @@ public class Mezzo {
         this.prossimaManutenzione = prossimaManutenzione;
     }
 
-    /**
-     * Metodo di business: nasconde la logica interna di verifica disponibilità.
-     */
-    public boolean isDisponibile() {
-        return "DISPONIBILE".equalsIgnoreCase(this.stato);
+    public List<Dotazione> getDotazioni() {
+        return dotazioni;
+    }
+
+    public void setDotazioni(List<Dotazione> dotazioni) {
+        this.dotazioni = dotazioni != null ? dotazioni : new ArrayList<>();
     }
 }
