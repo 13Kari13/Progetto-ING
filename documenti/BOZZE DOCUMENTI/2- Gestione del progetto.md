@@ -72,7 +72,7 @@ Per garantire l'integrità del ramo principale (`main`) e favorire lo sviluppo p
 1. **Creazione di Branch dedicati:** per ogni issue o funzionalità (es. modellazione UML, implementazione del package `model`, persistenza DAO, interfaccia JavaFX) viene creato un branch dedicato a partire da `main`. 
 2. **Sviluppo incrementale:** le modifiche vengono registrate localmente tramite commit atomici e descrittivi (`git add`, `git commit`) e sincronizzate sul repository remoto (`git push`). 
 3. **Pull Request e Code Review:** al completamento di un'attività, lo sviluppatore apre una Pull Request verso `main` collegandola alla relativa issue; un altro membro del team effettua la **Code Review** verificando la compilazione, l'aderenza all'architettura e lo stile del codice prima di approvare ed eseguire il merge. 
-### Metriche del Repository *(da aggiornare a fine progetto)* * 
+### Metriche del Repository *(da aggiornare a fine progetto)* 
 
 **Repository remoto:** `https://github.com/13Kari13/Progetto-ING`
 * **Numero totale di Commit:** `[X]` 

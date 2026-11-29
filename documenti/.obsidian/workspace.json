@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "BOZZE DOCUMENTI/2- Gestione del progetto.md",
+                "file": "BOZZE DOCUMENTI/4-Design.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "2- Gestione del progetto"
+              "title": "4-Design"
             }
           }
         ]
@@ -188,11 +188,11 @@
       "bases:Crea nuova Base": false
     }
   },
-  "active": "9ecf6367cea98db0",
+  "active": "aedd082e84ec66fe",
   "lastOpenFiles": [
-    "BOZZE DOCUMENTI/immagini/Kanban Board.png",
-    "BOZZE DOCUMENTI/immagini/Kanban Board.png",
     "BOZZE DOCUMENTI/2- Gestione del progetto.md",
+    "BOZZE DOCUMENTI/immagini/Kanban Board.png",
+    "BOZZE DOCUMENTI/immagini/Kanban Board.png",
     "Pasted image 20261129203702.png",
     "BOZZE DOCUMENTI/4-Design.md",
     "BOZZE DOCUMENTI/5- Testing.md",
@@ -213,7 +213,6 @@
     "UML/Diagramma di comunicazione/CommunicationDiagram.mdj",
     "UML/Diagramma di comunicazione",
     "UML/Diagramma di Sequenza/SequenceDiagram.mdj",
-    "UML/Diagramma di Sequenza/sequenced.svg",
     "UML/Diagramma di Sequenza/IscrizioneTurno_UC5.pdf",
     "UML/Diagramma di Sequenza",
     "1-ProjectPlan.md",
