@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "BOZZE DOCUMENTI/4-Design.md",
+                "file": "BOZZE DOCUMENTI/2- Gestione del progetto.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "4-Design"
+              "title": "2- Gestione del progetto"
             }
           }
         ]
@@ -190,8 +190,15 @@
   },
   "active": "9ecf6367cea98db0",
   "lastOpenFiles": [
-    "UML/Diagramma dei Componenti/ComponentDiagram.svg.pdf",
+    "BOZZE DOCUMENTI/immagini/Kanban Board.png",
+    "BOZZE DOCUMENTI/immagini/Kanban Board.png",
+    "BOZZE DOCUMENTI/2- Gestione del progetto.md",
+    "Pasted image 20261129203702.png",
     "BOZZE DOCUMENTI/4-Design.md",
+    "BOZZE DOCUMENTI/5- Testing.md",
+    "BOZZE DOCUMENTI/Qualifiche e regole turni.md",
+    "BOZZE DOCUMENTI/6- Maintenance.md",
+    "UML/Diagramma dei Componenti/ComponentDiagram.svg.pdf",
     "UML/Diagramma delle classi/diagramma_classi.svg",
     "UML/Diagramma delle classi/diagramma_classi.png",
     "UML/Diagramma delle classi/diagramma_classi.jpg",
@@ -207,16 +214,9 @@
     "UML/Diagramma di comunicazione",
     "UML/Diagramma di Sequenza/SequenceDiagram.mdj",
     "UML/Diagramma di Sequenza/sequenced.svg",
-    "UML/Diagramma di Sequenza/IscrizioneTurno_UC5.svg",
-    "UML/Diagramma di Sequenza/IscrizioneTurno_UC5.png",
     "UML/Diagramma di Sequenza/IscrizioneTurno_UC5.pdf",
     "UML/Diagramma di Sequenza",
-    "Senza nome",
-    "BOZZE DOCUMENTI/5- Testing.md",
-    "BOZZE DOCUMENTI/6- Maintenance.md",
     "1-ProjectPlan.md",
-    "2-Requisiti.md",
-    "BOZZE DOCUMENTI/2- Gestione del progetto.md",
-    "BOZZE DOCUMENTI/Qualifiche e regole turni.md"
+    "2-Requisiti.md"
   ]
 }

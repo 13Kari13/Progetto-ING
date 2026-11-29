@@ -3,7 +3,13 @@
 
 ## Use Case Diagram
 
+Il diagramma dei casi d’uso definisce le funzionalità esposte dal sistema **Smart Rescue System** ai tre attori principali della sede operativa, raggruppate per livello di responsabilità: 
 
+* **Volontario:** gestisce il proprio profilo e lo stato delle proprie qualifiche/brevetti, consulta il calendario dei turni, si iscrive alle posizioni disponibili nel rispetto dei vincoli di riposo e requisiti, e visualizza le notifiche operative. 
+* **Capoturno:** monitora la copertura dei turni e la disponibilità dei mezzi e delle dotazioni di bordo, gestisce le assenze dell’ultimo minuto e utilizza la funzione di sostituzione rapida (*Smart Dispatch*) per assegnare volontari idonei alle posizioni scoperte. 
+* **Amministratore:** eredita le capacità operative di gestione e amministra le anagrafiche di sistema (utenti, qualifiche, aree di servizio, flotta mezzi e parametri configurabili).
+
+![[UserCase_Diagram_v4_pdf.pdf]]
 
 ## Class Diagram
 

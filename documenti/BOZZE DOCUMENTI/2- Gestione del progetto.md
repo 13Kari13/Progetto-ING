@@ -95,7 +95,8 @@ Per garantire il rispetto delle scadenze delle milestone (**MS1 – Requisiti e 
 
 2. **Gestione operativa e avanzamento task (`Kanban Board.png`):**
    * Il flusso di lavoro quotidiano è tracciato tramite **GitHub Projects (Kanban Board)** strutturata nelle colonne *Todo*, *In Progress*, *In Review / Testing* e *Done*, con priorità assegnate secondo il metodo **MoSCoW** (*Must Have*, *Should Have*, *Could Have*) e collegamenti diretti alle *Issue* e alle *Pull Request* di ciascun WP.
-   * ![Kanban Board](immagini/Kanban%20Board.png)
+   ![[Kanban Board.png]]
+   
 
 3. **Canali di comunicazione e allineamento:**
    * **Sincroni:** brevi allineamenti settimanali (in presenza in università o online) e sessioni di *Pair Programming* in prossimità della chiusura di ogni WP per verificare i deliverables e pianificare le attività successive.
