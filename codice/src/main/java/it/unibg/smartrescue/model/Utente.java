@@ -204,5 +204,13 @@ public class Utente {
 	public void setTurni(List<Turno> turni) {
 		this.turni = turni;
 	}
+    
+    public List<UtenteQualifica> getQualifiche() {
+        return qualifiche;
+    }
+
+    public void setQualifiche(List<UtenteQualifica> qualifiche) {
+        this.qualifiche = qualifiche;
+    }
 
 }
