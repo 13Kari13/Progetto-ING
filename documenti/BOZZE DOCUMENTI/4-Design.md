@@ -176,12 +176,28 @@ Il progetto utilizza **Apache Maven** per la gestione del ciclo di vita di build
 * **SQLite JDBC (`org.xerial:sqlite-jdbc`):** driver relazionale per la persistenza su database locale embedded. * **JavaFX:** framework per la realizzazione dell'interfaccia grafica desktop. * **JUnit 5:** framework per i test unitari e di integrazione. ---
 # Software Design pattern 
 
+
+
 La progettazione dettagliata del sistema è documentata attraverso i diagrammi UML illustrati nelle sezioni precedenti (*Class Diagram*, *State Machine Diagram*, *Sequence Diagram*, *Communication Diagram* e *Activity Diagram*). 
 ### Design Pattern Applicati 
 
 * **Singleton (`DatabaseManager`):** assicura che esista una sola istanza della classe preposta alla gestione della connessione verso il database SQLite embedded, centralizzando l'inizializzazione dello schema e prevenendo conflitti di accesso concorrente al file `.db`. 
 * **Data Access Object — DAO (`it.unibg.smartrescue.dao`):** astrae e incapsula tutte le operazioni di accesso ai dati dietro interfacce dedicate (`IDAO`). I DAO traducono i record relazionali estratti tramite JDBC in oggetti del package `model`, mantenendo la logica di business indipendente dal DBMS sottostante. 
-* **Model-View-Controller — MVC (con Service Layer):** disaccoppia la rappresentazione dei dati (`model`) dalla presentazione grafica (`view` FXML) e dalla gestione degli eventi utente (`controller`), delegando l'orchestrazione delle regole di dominio al livello `service`. 
+* **Model-View-Controller — MVC (con Service Layer):** disaccoppia la rappresentazione dei dati (`model`) dalla presentazione grafica (`view` FXML) e dalla gestione degli eventi utente (`controller`), delegando l'orchestrazione delle regole di dominio al livello `service`.
+### Pattern Singleton: Gestione centralizzata della connessione (`DatabaseManager`)
+
+Per l'accesso al database embedded **SQLite 3** è stato applicato il **Pattern Singleton** (GoF, creazionale) sulla classe `it.unibg.smartrescue.database.DatabaseManager`.
+
+**Motivazione architetturale e mitigazione del rischio (R1):**  
+A differenza dei DBMS client-server tradizionali, SQLite opera su un singolo file locale (`smart_rescue.db`). L'apertura di molteplici connessioni indipendenti in scrittura simultanea (ad esempio durante iscrizioni concorrenti o aggiornamenti dei parametri simulati dei mezzi) può generare errori di blocco del database (`SQLITE_BUSY`). Centralizzando l'oggetto `Connection` in un'unica istanza condivisa e sincronizzata si previene la creazione incontrollata di connessioni e si riducono i conflitti di accesso.
+
+**Implementazione adottata in `DatabaseManager`:**
+- **Costruttore privato (`private DatabaseManager()`):** impedisce a qualsiasi altra classe di istanziare direttamente nuovi gestori di connessione tramite `new`.
+- **Istanza statica unica (`private static Connection connection = null`):** mantiene il riferimento condiviso alla connessione attiva verso il percorso relativo `jdbc:sqlite:smart_rescue.db`, garantendo la portabilità multipiattaforma (Windows, Linux, macOS).
+- **Punto di accesso globale thread-safe (`public static synchronized Connection getConnection()`):** restituisce sempre la medesima connessione attiva (creandola solo al primo avvio o se risulta chiusa). La parola chiave `synchronized` assicura l'accesso mutuamente esclusivo tra thread diversi (es. thread JavaFX in background e thread applicativi).
+- **Inizializzazione automatica e modalità WAL:** alla creazione della connessione, il Singleton esegue automaticamente `PRAGMA journal_mode=WAL;` (*Write-Ahead Logging*) per consentire letture e scritture concorrenti più fluide e richiama `initDatabase(connection)` per eseguire lo script `/schema.sql` all'avvio, tracciando ogni operazione tramite **Log4j 2**.
+
+**Vantaggi ottenuti:** le implementazioni del layer DAO (`UtenteDAOImpl`, `QualificaDAOImpl`, `MezzoDAOImpl`, ecc.) non gestiscono credenziali o percorsi del file `.db`, ma si limitano a richiedere la connessione tramite `DatabaseManager.getConnection()`, rafforzando la separazione delle responsabilità prevista dall'architettura MVC. 
 ### Analisi della Complessità e Metriche del Codice *(da completare al termine dello sviluppo)* 
 
 * **Complessità Ciclomatica di McCabe:** calcolo sul metodo di validazione requisiti / riposo minimo:  
