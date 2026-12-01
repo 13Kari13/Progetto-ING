@@ -59,9 +59,25 @@ Eventuali modifiche ai requisiti, correzioni ai diagrammi UML o adeguamenti dell
 
 # Configuration Management
 
-DEVE usare un sistema per il configuration management (consigliato github) con i relativi comandi (git add, commit, push etc.) DEVE dimostrare di aver usato issuses, branches, pull requests, e code reviews PUO’ usare la project board (tipo kanban o varianti simili) Documentazione: aggiungere al documento eventuali strumenti usati. Gli issue e l’uso di github è da vedere sul sito github (non è necessario documentarlo ma si possono portare alcune statistiche come numero di commit, di issues e cose del genere).
+Per il controllo di versione, il tracciamento delle attività e la collaborazione tra i membri del team è stato adottato **Git** come sistema di versionamento distribuito, ospitato sulla piattaforma **GitHub** (repository `13Kari13/Progetto-ING`)
+### Strumenti e Struttura del Repository 
 
-Questo lo facciamo alla fine quando è definita per bene la struttura della repo
+* **Git / GitHub:** gestione centralizzata del codice sorgente, della documentazione progettuale in formato Markdown e dei modelli UML
+* **GitHub Issues e Sub-issues:** scomposizione del lavoro in task granulari (Work Package, attività di modellazione, sviluppo dei layer applicativi e testing), assegnati ai singoli componenti del gruppo e tracciati fino alla chiusura. 
+* **GitHub Projects (Kanban Board):** organizzazione visiva dello stato di avanzamento dei task (*Todo*, *In Progress*, *In Review*, *Done*) per coordinare le scadenze e bilanciare il carico di lavoro. 
+### Workflow Collaborativo Adottato
+
+Per garantire l'integrità del ramo principale (`main`) e favorire lo sviluppo parallelo senza conflitti, il team ha seguito un flusso basato su **Feature Branch e Pull Request**: 
+
+1. **Creazione di Branch dedicati:** per ogni issue o funzionalità (es. modellazione UML, implementazione del package `model`, persistenza DAO, interfaccia JavaFX) viene creato un branch dedicato a partire da `main`. 
+2. **Sviluppo incrementale:** le modifiche vengono registrate localmente tramite commit atomici e descrittivi (`git add`, `git commit`) e sincronizzate sul repository remoto (`git push`). 
+3. **Pull Request e Code Review:** al completamento di un'attività, lo sviluppatore apre una Pull Request verso `main` collegandola alla relativa issue; un altro membro del team effettua la **Code Review** verificando la compilazione, l'aderenza all'architettura e lo stile del codice prima di approvare ed eseguire il merge. 
+### Metriche del Repository *(da aggiornare a fine progetto)* 
+
+**Repository remoto:** `https://github.com/13Kari13/Progetto-ING`
+* **Numero totale di Commit:** `[X]` 
+* **Numero totale di Issues / Sub-issues chiuse:** `[X]` 
+* **Numero totale di Pull Request integrate:** `[X]`
 
 ---
 
@@ -95,7 +111,8 @@ Per garantire il rispetto delle scadenze delle milestone (**MS1 – Requisiti e 
 
 2. **Gestione operativa e avanzamento task (`Kanban Board.png`):**
    * Il flusso di lavoro quotidiano è tracciato tramite **GitHub Projects (Kanban Board)** strutturata nelle colonne *Todo*, *In Progress*, *In Review / Testing* e *Done*, con priorità assegnate secondo il metodo **MoSCoW** (*Must Have*, *Should Have*, *Could Have*) e collegamenti diretti alle *Issue* e alle *Pull Request* di ciascun WP.
-   * ![Kanban Board](immagini/Kanban%20Board.png)
+   ![[Kanban Board.png]]
+   
 
 3. **Canali di comunicazione e allineamento:**
    * **Sincroni:** brevi allineamenti settimanali (in presenza in università o online) e sessioni di *Pair Programming* in prossimità della chiusura di ogni WP per verificare i deliverables e pianificare le attività successive.

@@ -3,14 +3,17 @@
 
 ## Use Case Diagram
 
+Il diagramma dei casi d’uso definisce le funzionalità esposte dal sistema **Smart Rescue System** ai tre attori principali della sede operativa, raggruppate per livello di responsabilità: 
 
+* **Volontario:** gestisce il proprio profilo e lo stato delle proprie qualifiche/brevetti, consulta il calendario dei turni, si iscrive alle posizioni disponibili nel rispetto dei vincoli di riposo e requisiti, e visualizza le notifiche operative. 
+* **Capoturno:** monitora la copertura dei turni e la disponibilità dei mezzi e delle dotazioni di bordo, gestisce le assenze dell’ultimo minuto e utilizza la funzione di sostituzione rapida (*Smart Dispatch*) per assegnare volontari idonei alle posizioni scoperte. 
+* **Amministratore:** eredita le capacità operative di gestione e amministra le anagrafiche di sistema (utenti, qualifiche, aree di servizio, flotta mezzi e parametri configurabili).
+
+![[UserCase_Diagram_v4_pdf.pdf]]
 
 ## Class Diagram
 
-consigliato metterlo nella sezione Software Design
-
-![[diagramma_classi.jpg]]
-
+![[diagramma_classi.svg]]
 ### Classi generate automaticamente da StarUML v5 e classi manuali
 
 Dal Diagramma delle Classi (documenti/UML/Diagramma delle classi/diagramma_classi.mdj) sono state generate automaticamente da StarUML v5 le seguenti 19 entità Java nel package it.unibg.smartrescue.model (integrate con piccoli adattamenti manuali per gli import e i commenti Javadoc):
@@ -44,7 +47,7 @@ Le 11 classi di dominio corrispondono 1-a-1 alle 11 tabelle definite in codice/s
 
 Il ciclo di vita dell’entità Turno è modellato tramite una macchina a stati finiti (automa di Mealy) basata sull’enumerazione StatoTurno (INCOMPLETO, CONFERMATO, OPERATIVO, CONCLUSO, ANNULLATO). Le transizioni di stato sono governate da eventi applicativi o temporali, guardie di validazione sul dominio (Turno, PosizioneTurno, Utente, Mezzo) e invocazioni dei relativi metodi di business.
 
-![[diagramma_stati_turno.jpg]]
+![[diagramma_stati_turno.svg]]
 ##### Stati del Ciclo di Vita (StatoTurno)
 
 | Stato | Tipo | Descrizione e Invarianti |
@@ -67,8 +70,8 @@ Il ciclo di vita dell’entità Turno è modellato tramite una macchina a stati 
 #### 2. Diagramma di Stato: Mezzo
 
 Il ciclo di vita dell’entità Mezzo è modellato tramite una macchina a stati finiti basata sull’enumerazione StatoMezzo (DISPONIBILE, IN_SERVIZIO, IN_MANUTENZIONE, FUORI_SERVIZIO), che governa l’impiego operativo e lo stato manutentivo dei veicoli della flotta.
+![[diagramma_stati_turno.svg]]
 
-![[diagramma_stati_mezzo.jpg]]
 ##### Stati del Ciclo di Vita (StatoMezzo)
 
 | Stato               | Tipo                 | Descrizione e Invarianti                                                                                                                                                 |
@@ -90,7 +93,7 @@ Il ciclo di vita dell’entità Mezzo è modellato tramite una macchina a stati 
 #### 3. Diagramma di Stato: Dotazione
 
 Il ciclo di vita dell’entità Dotazione è modellato tramite una macchina a stati finiti basata sull’enumerazione StatoDotazione (CONFORME, IN_SCADENZA, SCADUTA, DA_SOSTITUIRE), che monitora la validità temporale e l’integrità dei presidi sanitari installati a bordo dei mezzi.
-![[diagramma_stati_dotazione.jpg]]
+![[diagramma_stati_dotazione.svg]]
 ##### Stati del Ciclo di Vita (StatoDotazione)
 
 | Stato | Tipo | Descrizione e Invarianti |
@@ -108,39 +111,78 @@ Il ciclo di vita dell’entità Dotazione è modellato tramite una macchina a st
 * **Rilevazione anomalia o simulazione (CONFORME / IN_SCADENZA $\rightarrow$ DA_SOSTITUIRE):** all’evento segnalaAnomalia (o simulaParametro), se viene meno la conformità fisica o quantitativa (NOT isConforme), imposta stato = DA_SOSTITUIRE.
 * **Rinnovo o reintegro (IN_SCADENZA / SCADUTA / DA_SOSTITUIRE $\rightarrow$ CONFORME):** agli eventi rinnovaDotazione o sostituisciDotazione, verificata nuovamente la conformità (isConforme), ripristina stato = CONFORME.
 
-![[diagramma_stato_dotazione.png]]
 
+---
 ## Sequence Diagram
 
-[immagine-diagramma-sequenza]
+Il diagramma di sequenza **IscrizioneTurno_UC5** descrive l’interazione tra i layer architetturali durante il caso d’uso di iscrizione di un volontario a un turno operativo (UC5): 
 
-## Communication Diagram / Timing Diagram
+* **Caricamento turno:** CalendarioView inoltra la selezione a IscrizioneController, che tramite TurnoService e PosizioneTurnoDAO interroga DatabaseManager per recuperare e mostrare le posizioni disponibili del turno. 
+* **Validazione requisiti:** alla richiesta di iscrizione, TurnoService verifica l’idoneità del volontario (verificaRequisiti). Se i vincoli non sono rispettati, IscrizioneController mostra un messaggio di errore dettagliato sulla vista. 
+* **Assegnazione atomica (alt salvataggioDB):** se i requisiti sono validi, PosizioneTurnoDAO esegue un aggiornamento condizionale su SQLite (UPDATE ... WHERE idVolontario IS NULL) per evitare conflitti concorrenti. Se la riga viene aggiornata (righeModificate == 1), l’iscrizione viene confermata e lo stato del turno aggiornato; in caso contrario, viene notificato che la posizione è già stata occupata.
 
-[immagine-diagramma-timing/comunicazione]
+![[IscrizioneTurno_UC5.pdf]]
 
+---
 ## Activity Diagram
 
-[immagine-diagramma-attività]
+Il diagramma di attività descrive il flusso decisionale e i controlli di validazione eseguiti durante l’iscrizione di un volontario a un turno, suddiviso nelle tre partizioni **Volontario (UI)**, **Validazione Service** e **Database / DAO Layer**_
 
-## Component Diagram
+* **Controlli sequenziali di idoneità:** alla richiesta inoltrata dalla UI, il service verifica in cascata il rispetto del riposo minimo di 8 ore (DOM.1), il possesso delle qualifiche richieste da PosizioneTurno (DOM.2) e la loro validità alla data del turno (FUN.12)
+* **Gestione esiti:** al primo vincolo non soddisfatto il flusso termina notificando alla UI la specifica causa di blocco; se tutti i controlli hanno esito positivo, il volontario viene assegnato, il layer DAO aggiorna copertura e stato del turno (INCOMPLETO / CONFERMATO) e viene inviata la notifica di conferma
 
-[immagine-diagramma-componenti]
-consigliato metterlo nella software architecture
+![[ActivityDiagram.svg]]
+
+---
+## Component Diagram 
+
+Il diagramma dei componenti rappresenta l’architettura **Component-based a 3 Layer** del sistema **Smart Rescue System**, basata sul disaccoppiamento tramite interfacce esplicite:
+
+* **Presentation e IoT:** JavaFX Desktop GUI interagisce con la logica applicativa esclusivamente tramite l’interfaccia IService, mentre il Simulatore Telemetria IoT alimenta il sistema tramite ITelemetria
+* **Business Logic e Persistenza:** il Service Layer orchestra le regole di dominio e delega l’accesso ai dati attraverso IDAO al DAO Persistence Layer, che comunica con SQLite Database (smart_rescue.db) tramite driver JDBC / SQL
+* **Logging trasversale:** Log4j Framework viene utilizzato sia dal Service Layer sia dal DAO Persistence Layer per il tracciamento e l’audit di sistema
+
+![[ComponentDiagram.svg.pdf]]
+
 ## Package Diagram
-consigliato o metterlo nella software architecture o insieme al class diagram
-[immagine-diagramma-pacchetti]
 
+Il diagramma dei package mostra la suddivisione modulare del codice sorgente nel namespace *it.unibg.smartrescue* :
+* **Separazione dei layer:** view si collega a controller, che delega a service; quest’ultimo gestisce le entità passive di model e interroga dao, il quale si appoggia a database (SQLite JDBC)
+* **Assenza di cicli:** le dipendenze seguono un flusso rigorosamente unidirezionale (DAG) nel rispetto del principio ADP (*Acyclic Dependencies Principle*), garantendo isolamento tra interfaccia utente e persistenza e tracciamento centralizzato tramite org.apache.logging.log4j
 
+![[PackageDiagram.svg.pdf]]
+
+---
+# Comunication Diagram
+
+Il diagramma di comunicazione **CommunicationDiagram_SmartDispatch** illustra la collaborazione tra gli oggetti coinvolti nella ricerca e assegnazione rapida di un sostituto da parte del Capoturno:
+
+* **Ricerca candidati idonei (messaggi 1–5):** alla selezione di una posizione scoperta su CapoturnoUI, TurnoController delega a SmartDispatchService il recupero dei requisiti da Turno e l’estrazione dei volontari compatibili tramite UtenteDAO, restituendo alla vista la lista dei candidati
+* **Conferma e notifica (messaggi 6–8):** una volta confermato il sostituto, TurnoController finalizza l’assegnazione su Turno e attiva NotificaService per inviare l’avviso al volontario selezionato
+![[CommunicationDiagram.svg]]
 # Software Architecture
 
-[ ] DEVE contenere la descrizione dell’architettura con almeno un paio di architectural views (per differenti punti di vista) 
-[ ] DOVREBBE avere almeno una vista con connettori e componenti con la descrizione dello stile architetturale (11.4) 
-[ ] DEVE utilizzare almeno una libreria esterna con maven. Ad esempio l’uso di log4j è molto consigliata.
+L'architettura di **Smart Rescue System** è progettata secondo uno stile **Component-based a 3 Layer** (Presentation, Business Logic, Data Access) integrato con il pattern architetturale **MVC**, al fine di garantire separazione delle responsabilità, manutenibilità e testabilità isolata dei moduli. 
+### Architectural Views 
 
+Per rappresentare il sistema da differenti punti di vista architetturali sono state adottate due viste complementari: 
+* **Vista Logica / di Sviluppo (Package Diagram):** mostra l'organizzazione statica del codice sorgente nel namespace `it.unibg.smartrescue` (`view`, `controller`, `service`, `model`, `dao`, `database`). Le dipendenze seguono un grafo aciclico diretto (DAG) rigorosamente unidirezionale dall'alto verso il basso nel rispetto dell'*Acyclic Dependencies Principle (ADP)*, isolando completamente la GUI dalla persistenza. 
+* **Vista a Componenti e Connettori (Component Diagram):** evidenzia i moduli eseguibili a runtime e i relativi connettori. La `JavaFX Desktop GUI` interagisce con il `Service Layer` esclusivamente tramite l'interfaccia `IService`, mentre il `Simulatore Telemetria IoT` comunica tramite `ITelemetria`. Il `Service Layer` delega l'accesso ai dati attraverso l'interfaccia `IDAO` al `DAO Persistence Layer`, il quale si connette a `SQLite Database (smart_rescue.db)` tramite driver `JDBC / SQL`. 
+### Gestione delle Dipendenze Esterne (Maven) 
+
+Il progetto utilizza **Apache Maven** per la gestione del ciclo di vita di build e delle librerie esterne: 
+
+* **Apache Log4j 2 (`org.apache.logging.log4j`):** componente trasversale (*cross-cutting*) utilizzato nei layer `service`, `dao` e `database` per il tracciamento degli eventi operativi, degli errori SQL e dell'audit di sicurezza. 
+* **SQLite JDBC (`org.xerial:sqlite-jdbc`):** driver relazionale per la persistenza su database locale embedded. * **JavaFX:** framework per la realizzazione dell'interfaccia grafica desktop. * **JUnit 5:** framework per i test unitari e di integrazione. ---
 # Software Design pattern 
 
-[ ]DEVE contenere una descrizione del design (mediante i diagrammi UML va bene) 
+La progettazione dettagliata del sistema è documentata attraverso i diagrammi UML illustrati nelle sezioni precedenti (*Class Diagram*, *State Machine Diagram*, *Sequence Diagram*, *Communication Diagram* e *Activity Diagram*). 
+### Design Pattern Applicati 
 
-[ ] POTREBBE contenere un calcolo di complessità (ad esempio con McCabe) di una piccola parte 
-[ ]DOVREBBE contenere qualche misurazione del codice, (con qualche metrica che abbiamo visto). Alcuni tools che vedremo a lezione: stanide, jdepend, struture101, sonarlint, PMD … 
-[ ] DEVE applicare un paio di design pattern visti a lezione
+* **Singleton (`DatabaseManager`):** assicura che esista una sola istanza della classe preposta alla gestione della connessione verso il database SQLite embedded, centralizzando l'inizializzazione dello schema e prevenendo conflitti di accesso concorrente al file `.db`. 
+* **Data Access Object — DAO (`it.unibg.smartrescue.dao`):** astrae e incapsula tutte le operazioni di accesso ai dati dietro interfacce dedicate (`IDAO`). I DAO traducono i record relazionali estratti tramite JDBC in oggetti del package `model`, mantenendo la logica di business indipendente dal DBMS sottostante. 
+* **Model-View-Controller — MVC (con Service Layer):** disaccoppia la rappresentazione dei dati (`model`) dalla presentazione grafica (`view` FXML) e dalla gestione degli eventi utente (`controller`), delegando l'orchestrazione delle regole di dominio al livello `service`. 
+### Analisi della Complessità e Metriche del Codice *(da completare al termine dello sviluppo)* 
+
+* **Complessità Ciclomatica di McCabe:** calcolo sul metodo di validazione requisiti / riposo minimo:  
+* **Analisi Statica (PMD / SonarLint / JDepend):** 
