@@ -28,7 +28,26 @@ public class UtenteQualifica {
      */
 	
     public UtenteQualifica() {
-    	this.dataScadenza=qualifica.calcolaDataScadenza(dataRilascio);
+    }
+
+    /**
+     * Costruttore con parametri. Se dataScadenza è null e la qualifica ha scadenza,
+     * la calcola automaticamente dalla data di rilascio.
+     *
+     * @param utente volontario possessore
+     * @param qualifica qualifica posseduta
+     * @param dataRilascio data di conseguimento
+     * @param dataScadenza eventuale data di scadenza (null se permanente)
+     */
+    public UtenteQualifica(Utente utente, Qualifica qualifica, LocalDate dataRilascio, LocalDate dataScadenza) {
+        this.utente = utente;
+        this.qualifica = qualifica;
+        this.dataRilascio = dataRilascio;
+        if (dataScadenza == null && qualifica != null && dataRilascio != null) {
+            this.dataScadenza = qualifica.calcolaDataScadenza(dataRilascio);
+        } else {
+            this.dataScadenza = dataScadenza;
+        }
     }
 
     /**
