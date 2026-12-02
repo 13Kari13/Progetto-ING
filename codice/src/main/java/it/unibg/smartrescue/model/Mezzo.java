@@ -44,13 +44,8 @@ public class Mezzo {
      * Rispetta la regola FUN.31: non disponibile se in manutenzione, fuori servizio o dotazioni carenti.
      */
     public boolean isDisponibile(LocalDate data, LocalTime inizio, LocalTime fine) {
-        /*questo lo lasciamo intanto così, doabbiamo ancora capire la logica da implementare
-         * if (this.stato != StatoMezzo.DISPONIBILE) {
-            return false;
-        }
-        return verificaDotazioni();*/
-    	//TODO 
-    	return false;
+        return this.stato==StatoMezzo.DISPONIBILE  && this.verificaDotazioni;
+    	
     }
 
     /**
