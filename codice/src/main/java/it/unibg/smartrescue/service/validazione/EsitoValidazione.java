@@ -1,4 +1,4 @@
-package it.unibg.smartrescue.service.validation;
+package it.unibg.smartrescue.service.validazione;
 
 /**
  * Rappresenta l'esito della validazione di un requisito per un turno.

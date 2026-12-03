@@ -1,4 +1,4 @@
-package it.unibg.smartrescue.service.validation;
+package it.unibg.smartrescue.service.validazione;
 
 import it.unibg.smartrescue.model.Utente;
 import it.unibg.smartrescue.model.PosizioneTurno;
