@@ -44,8 +44,7 @@ public class Mezzo {
      * Rispetta la regola FUN.31: non disponibile se in manutenzione, fuori servizio o dotazioni carenti.
      */
     public boolean isDisponibile(LocalDate data, LocalTime inizio, LocalTime fine) {
-        return this.stato==StatoMezzo.DISPONIBILE  && this.verificaDotazioni();
-    	
+        return this.stato==StatoMezzo.DISPONIBILE && this.verificaDotazioni();
     }
 
     /**
