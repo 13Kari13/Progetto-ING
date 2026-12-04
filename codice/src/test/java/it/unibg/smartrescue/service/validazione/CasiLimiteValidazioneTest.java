@@ -103,17 +103,17 @@ class CasiLimiteValidazioneTest {
         PosizioneTurno pos = new PosizioneTurno("Vol 1", true, "Supporto");
 
         // Parametri null sulla Strategy -> false
-        assertFalse(strategy.valida(null, turno, pos));
-        assertFalse(strategy.valida(creaVolontario("a@cri.it", true), null, pos));
-        assertFalse(strategy.valida(creaVolontario("b@cri.it", true), turno, null));
+        assertFalse(strategy.valida(null, turno, pos).isValido());
+        assertFalse(strategy.valida(creaVolontario("a@cri.it", true), null, pos).isValido());
+        assertFalse(strategy.valida(creaVolontario("b@cri.it", true), turno, null).isValido());
 
         // Utente disattivato (attivo = false) anche su posizione senza requisiti -> rifiutato
         Utente disattivato = creaVolontario("disattivato@cri.it", false);
-        assertFalse(strategy.valida(disattivato, turno, pos));
+        assertFalse(strategy.valida(disattivato, turno, pos).isValido());
 
         // Utente attivo su posizione senza requisiti -> accettato
         Utente attivo = creaVolontario("attivo@cri.it", true);
-        assertTrue(strategy.valida(attivo, turno, pos));
+        assertTrue(strategy.valida(attivo, turno, pos).isValido());
     }
 
     @Test
@@ -136,12 +136,12 @@ class CasiLimiteValidazioneTest {
         // Caso A: ha solo TS (manca SA o TSSA del gruppo 1) -> false
         Utente soloTS = creaVolontario("solots@cri.it", true);
         soloTS.setQualifiche(List.of(new UtenteQualifica(soloTS, qualificaTS, LocalDate.of(2024, 1, 1), null)));
-        assertFalse(strategy.valida(soloTS, turno, pos));
+        assertFalse(strategy.valida(soloTS, turno, pos).isValido());
 
         // Caso B: ha solo SA (manca TS del gruppo 0) -> false
         Utente soloSA = creaVolontario("solosa@cri.it", true);
         soloSA.setQualifiche(List.of(new UtenteQualifica(soloSA, qualificaSA, LocalDate.of(2024, 1, 1), null)));
-        assertFalse(strategy.valida(soloSA, turno, pos));
+        assertFalse(strategy.valida(soloSA, turno, pos).isValido());
 
         // Caso C: ha TS + solo TSSA (soddisfa gruppo 0 e alternativa OR del gruppo 1) -> true
         Utente idoneo = creaVolontario("idoneo@cri.it", true);
@@ -149,7 +149,7 @@ class CasiLimiteValidazioneTest {
                 new UtenteQualifica(idoneo, qualificaTS, LocalDate.of(2024, 1, 1), null),
                 new UtenteQualifica(idoneo, qualificaTSSA, LocalDate.of(2024, 1, 1), null)
         ));
-        assertTrue(strategy.valida(idoneo, turno, pos));
+        assertTrue(strategy.valida(idoneo, turno, pos).isValido());
 
         // Caso D: posizione già occupata non viene sovrascritta da un altro utente idoneo
         pos.assegnaVolontario(idoneo);

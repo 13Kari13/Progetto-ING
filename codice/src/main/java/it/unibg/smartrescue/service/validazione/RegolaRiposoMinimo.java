@@ -11,10 +11,10 @@ import java.time.LocalDateTime;
  * Strategia di validazione: verifica il riposo minimo tra turni consecutivi.
  * Rispetta la regola DOM.1 e permette la configurabilità della soglia oraria (DOM.7).
  */
-public class RegolaRiposoMinimo implements RegolaValidazione {
+public class RegolaRiposoMinimo implements RegolaValidazioneStrategy {
 
     public static final int SOGLIA_DEFAULT_ORE = 8;
-    
+
     private final LocalDateTime fineUltimoTurno;
     private final int oreRiposoRichieste;
 
@@ -36,7 +36,7 @@ public class RegolaRiposoMinimo implements RegolaValidazione {
     }
 
     @Override
-    public EsitoValidazione valida(Utente volontario, PosizioneTurno posizione, Turno turno) {
+    public EsitoValidazione valida(Utente volontario, Turno turno, PosizioneTurno posizione) {
         if (fineUltimoTurno == null || turno == null || turno.getData() == null || turno.getOraInizio() == null) {
             return EsitoValidazione.ok();
         }
