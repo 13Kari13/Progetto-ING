@@ -40,7 +40,7 @@ Seguiamo quanto scritto nel Project Plan (sezione 4.5):
 -   **Test di integrazione** tra i DAO e il database SQLite.
 -   **Test di sistema e di accettazione**, fatti a mano da noi con l'interfaccia JavaFX. Sono previsti in Fase 4, quindi non sono ancora stati eseguiti.
 
-Per ora abbiamo quattro suite: un test sull'avvio del database (4.1), un test di integrazione sui DAO di utente e qualifiche (4.2), i test unitari sulla regola del riposo minimo (4.3) e i test sui casi limite della validazione (4.4).
+Per ora abbiamo cinque suite: un test sull'avvio del database (4.1), un test di integrazione sui DAO di utente e qualifiche (4.2), i test unitari sulla regola del riposo minimo (4.3), i test sui casi limite della validazione (4.4) e i test d'integrazione per autenticazione, password e permessi di ruolo (4.5).
 
 I package `model` (42%) e `dao` (52%) hanno una copertura bassa perché le classi sono state generate e collegate al database da poco. Li copriremo con i test dei DAO di turni e mezzi, con test sulle classi del model (per esempio i cambi di stato di `Turno`) e con quelli della Fase 3, come spiegato nella sezione 7.
 
@@ -85,7 +85,7 @@ Questa suite è stata scritta durante il WP3 (setup di repository, Maven e loggi
 
 Nota: `DatabaseManager` attiva la modalità WAL di SQLite (`PRAGMA journal_mode=WAL`) alla prima connessione, per ridurre il rischio R1 (database bloccato da accessi concorrenti). Per ora nessun test controlla il risultato di questo comando. Va aggiunto.
 
-
+![Esecuzione di AppTest](../Immagini/test_database_apptest_verde.png)
 
 *Figura 1: AppTest eseguito in Eclipse, 3 test su 3 superati, nessun errore.*
 
@@ -102,7 +102,7 @@ Prima e dopo il test l'utente di prova viene cancellato dal database, così il t
 |:-------------:|:--------------|:--------------|:--------------|:-------------:|
 | TC-DAO-01 | `testRegistrazioneUtenteEAssociazioneBLSD()` | Volontario Mario Rossi (`mario.rossi.test@cri.it`), qualifica BLSD rilasciata il 15/01/2026, quindi con scadenza il 15/01/2028 (24 mesi) | Id utente generato maggiore di 0. L'utente si ritrova per email con nome e ruolo corretti. Il volontario ha 1 qualifica, BLSD, con la data di scadenza giusta. BLSD risulta valida al 01/12/2026 | PASS |
 
-
+![Esecuzione di UtenteQualificaDAOTest](../Immagini/test_dao_utente_qualifica_verde.png)
 
 *Figura 2: test sui DAO superato in 3.21 secondi. Nei log si vedono la registrazione dell'utente e l'associazione del brevetto BLSD.*
 
@@ -129,7 +129,7 @@ I test coprono:
 
 TC-RIP-03 e TC-RIP-04 sono nello stesso metodo, per questo i test eseguiti sono 3 anche se gli scenari sono 4.
 
-
+![Esecuzione di RegolaRiposoMinimoTest](../Immagini/test_riposo_minimo_verde.png)
 
 *Figura 3: test sulla regola del riposo minimo, 3 test su 3 superati in 0.475 secondi.*
 
@@ -147,9 +147,31 @@ I test della sezione 4.3 usano valori lontani dal limite (12 ore, 4 ore, 9 ore).
 | TC-LIM-04 |  | Qualifica che scade vicino alla data del turno | Qualifica scaduta il giorno prima del turno e qualifica che scade il giorno del turno | Nel primo caso il volontario è bloccato, nel secondo la qualifica vale ancora (DOM.2) | PASS |
 | TC-LIM-05 |  | Dati mancanti | Primo turno in assoluto (`fineUltimoTurno` nullo) oppure lista di turni vuota | Nessuna `NullPointerException`: la regola risponde in modo controllato | PASS |
 
-
+![Esecuzione dei test sui casi limite](../Immagini/test_casi_limite_verde.png)
 
 *Figura 4: test sui casi limite superati, 5 su 5.*
+
+### 4.5 Autenticazione, sicurezza e permessi per ruolo (`AuthServiceTest.java`)
+
+Questa suite è stata scritta nel pacchetto **WP9** (sub-issue #81 e #82) per collaudare l'intero flusso di accesso al sistema collegato al database SQLite reale (`UtenteDAOImpl`).
+
+I test verificano tre requisiti fondamentali:
+1. **FUN.1 (Autenticazione e stati):** il login riesce solo con credenziali valide e se l'account è attivo (`isAttivo() == true`).
+2. **NFR.8 (Sicurezza password):** durante la registrazione `AuthService` cifra la password con algoritmo SHA-256, garantendo che nel database non venga mai salvata la password in chiaro.
+3. **FUN.2 (Gerarchia dei permessi):** verifica dell'ereditarietà dei permessi: il `VOLONTARIO` accede alle funzioni base, il `CAPOTURNO` eredita le funzioni del volontario più quelle di gestione equipaggio, mentre l'`AMMINISTRATORE` ha accesso solo alle funzioni amministrative e non a quelle operative da volontario.
+
+Prima e dopo ogni test, gli utenti fittizi di prova vengono rimossi dal database per mantenere l'ambiente pulito e ripetibile.
+
+| ID | Metodo | Scenario | Dati di input | Risultato atteso | Esito |
+|:---:|:---|:---|:---|:---|:---:|
+| **TC-AUTH-01** | `testRegistrazionePasswordCifrataELoginValido()` | Registrazione sicura, login e logout | Email: `vol.test@cri.it`, pass: `segreta123` | La password salvata su DB è un hash SHA-256 diverso da `segreta123`. Il login apre la sessione e il logout la chiude | PASS |
+| **TC-AUTH-02** | `testLoginFallitoPasswordErrataOEmailInesistente()` | Credenziali errate | Password sbagliata o email non presente sul DB | `login()` restituisce `false` e la sessione resta chiusa | PASS |
+| **TC-AUTH-03** | `testLoginBloccatoSeUtenteDisattivato()` | Account disattivato | Utente con `attivo = false` e password corretta | `login()` restituisce `false` bloccando l'accesso | PASS |
+| **TC-AUTH-04** | `testPermessiPerRuolo_FUN2()` | Verifica gerarchia ruoli | 3 utenti di prova: `VOLONTARIO`, `CAPOTURNO`, `AMMINISTRATORE` | Capoturno eredita `puoOperareComeVolontario() == true`; Amministratore ha `puoOperareComeVolontario() == false` | PASS |
+
+![Esecuzione di AuthServiceTest](../Immagini/test_auth_service_verde.png)
+
+*Figura 5: test di autenticazione e permessi eseguito in Eclipse con esito 4/4 positivo su database SQLite reale.*
 
 ------------------------------------------------------------------------
 
@@ -161,6 +183,8 @@ La tabella dice quali requisiti sono già controllati da qualche test e quali no
 |:----------------|:----------------|:----------------|:------------------:|
 | DOM.1 | Almeno 8 ore di riposo tra due turni dello stesso volontario | TC-RIP-01, TC-RIP-02, TC-RIP-03, TC-LIM-01, TC-LIM-02, TC-LIM-03 | Verificato |
 | DOM.2 | Una qualifica è valida se non scade prima della data del turno | TC-DAO-01, TC-LIM-04 (manca il caso di qualifica senza scadenza) | Parziale |
+| FUN.1 | Richiesta di autenticazione prima di accedere alle funzioni | TC-AUTH-01, TC-AUTH-02, TC-AUTH-03 | Verificato |
+| FUN.2 | Permessi per ruolo (Capoturno eredita il Volontario, Admin separato) | TC-AUTH-04 | Verificato |
 | FUN.11 | Controllo di qualifiche e riposo prima dell'iscrizione | TC-RIP-01, TC-RIP-02, TC-LIM-01...04 (le regole sono testate, ma non ancora collegate all'iscrizione) | Parziale |
 | FUN.12 | Messaggio che spiega quale requisito manca | TC-RIP-02, TC-RIP-04, TC-LIM-02 | Parziale |
 | DOM.7 | Soglie configurabili (annullamento, scadenza qualifiche, parametri di bordo) | Nessuno | Da fare |
@@ -168,6 +192,7 @@ La tabella dice quali requisiti sono già controllati da qualche test e quali no
 | NFR.2 | I dati restano salvati nel database locale | TC-DB-02, TC-DAO-01 (scrittura e lettura da file SQLite) | Parziale |
 | NFR.3 (rischio R1) | Nessun errore per accessi concorrenti al database | Nessuno (la modalità WAL è attiva ma non testata) | Da fare |
 | NFR.5 | Regole di dominio testate con JUnit, copertura della logica di business di almeno l'80% | Report JaCoCo, sezione 6 | In corso |
+| NFR.8 | Nessuna password memorizzata in chiaro nel database (SHA-256) | TC-AUTH-01 | Verificato |
 
 Sul requisito DOM.7: la soglia del riposo è già configurabile dal costruttore (TC-RIP-04), ma tra le soglie elencate in DOM.7 non c'è il riposo minimo. Per questo DOM.7 resta da fare e lo completeremo con i servizi di Fase 3.
 
@@ -185,7 +210,7 @@ La copertura si ottiene con `mvn clean test` (vedi sezione 3). I numeri qui sott
 | `it.unibg.smartrescue.model` | 42% | 43% | 189 / 473 | 62 / 184 |
 | **Totale progetto** | 50% | 45% | 331 / 707 | 87 / 215 |
 
-
+![Report JaCoCo intermedio](../Immagini/report_jacoco_coverage_intermedio.png)
 
 *Figura 5: report JaCoCo generato in `target/site/jacoco/`, con il 96% sul package di validazione e l'85% su quello del database.*
 
@@ -211,7 +236,7 @@ Dopo l'unione dei package di validazione e l'aggiunta dei test sui casi limite i
 
 **Fase 3 (MS3)**
 
--   Test unitari sui servizi applicativi (`TurnoServiceTest`, `AuthServiceTest` per login e ruoli).
+-   Test unitari sui servizi applicativi (`TurnoServiceTest`).
 -   Test della ricerca e assegnazione dei sostituti (Smart Dispatch).
 -   Test sulle soglie configurabili di DOM.7.
 
