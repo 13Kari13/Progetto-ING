@@ -35,7 +35,14 @@ public class RegolaRiposoMinimo implements RegolaValidazioneStrategy {
         this.oreRiposoRichieste = oreRiposoRichieste > 0 ? oreRiposoRichieste : SOGLIA_DEFAULT_ORE;
     }
 
-    @Override
+
+	public RegolaRiposoMinimo() {
+		this.fineUltimoTurno = null;
+		this.oreRiposoRichieste = 0;
+		// TODO Auto-generated constructor stub
+	}
+
+	@Override
     public EsitoValidazione valida(Utente volontario, Turno turno, PosizioneTurno posizione) {
         if (fineUltimoTurno == null || turno == null || turno.getData() == null || turno.getOraInizio() == null) {
             return EsitoValidazione.ok();
