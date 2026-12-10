@@ -1,5 +1,7 @@
 package it.unibg.smartrescue.dao;
 
+import it.unibg.smartrescue.model.Turno;
+import java.time.LocalDate;
 import it.unibg.smartrescue.model.Utente;
 import java.util.List;
 
@@ -45,4 +47,21 @@ public interface UtenteDAO {
      * @param idUtente identificativo dell'utente da rimuovere
      */
     void elimina(int idUtente);
+
+    /**
+     * Recupera tutti i turni a cui l'utente e attualmente assegnato.
+     *
+     * @param idUtente identificativo dell'utente
+     * @return lista dei turni dell'utente
+     */
+    List<Turno> trovaTurniPerUtente(int idUtente);
+
+    /**
+     * Aggiorna l'assegnazione di un volontario su una posizione di un turno nel DB.
+     *
+     * @param idPosizione identificativo della posizione
+     * @param idVolontario id del volontario assegnato (null per liberare)
+     * @param dataAssegnazione data dell'assegnazione (null per liberare)
+     */
+    void aggiornaAssegnazionePosizione(int idPosizione, Integer idVolontario, LocalDate dataAssegnazione);
 }
