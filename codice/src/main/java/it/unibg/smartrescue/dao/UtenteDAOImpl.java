@@ -1,5 +1,10 @@
 package it.unibg.smartrescue.dao;
 
+import it.unibg.smartrescue.model.StatoTurno;
+import it.unibg.smartrescue.model.Turno;
+import java.sql.Types;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import it.unibg.smartrescue.database.DatabaseManager;
 import it.unibg.smartrescue.model.RuoloUtente;
 import it.unibg.smartrescue.model.Utente;
@@ -152,5 +157,69 @@ public class UtenteDAOImpl implements UtenteDAO {
         u.setRuolo(RuoloUtente.valueOf(rs.getString("ruolo")));
         u.setAttivo(rs.getBoolean("attivo"));
         return u;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public List<Turno> trovaTurniPerUtente(int idUtente) {
+        List<Turno> turni = new ArrayList<>();
+        String sql = "SELECT t.idTurno, t.data, t.oraInizio, t.oraFine, t.fasciaOraria, t.stato, t.note "
+                   + "FROM turno t "
+                   + "JOIN posizione_turno pt ON t.idTurno = pt.idTurno "
+                   + "WHERE pt.idVolontario = ?";
+        try {
+            Connection conn = DatabaseManager.getConnection();
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, idUtente);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        Turno t = new Turno();
+                        t.setIdTurno(rs.getInt("idTurno"));
+                        t.setData(LocalDate.parse(rs.getString("data")));
+                        t.setOraInizio(LocalTime.parse(rs.getString("oraInizio")));
+                        t.setOraFine(LocalTime.parse(rs.getString("oraFine")));
+                        t.setFasciaOraria(rs.getString("fasciaOraria"));
+                        t.setStato(StatoTurno.valueOf(rs.getString("stato")));
+                        t.setNote(rs.getString("note"));
+                        turni.add(t);
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            logger.error("Errore durante trovaTurniPerUtente({}): {}", idUtente, e.getMessage());
+            throw new RuntimeException("Errore DB durante trovaTurniPerUtente", e);
+        }
+        return turni;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void aggiornaAssegnazionePosizione(int idPosizione, Integer idVolontario, LocalDate dataAssegnazione) {
+        String sql = "UPDATE posizione_turno SET idVolontario = ?, dataAssegnazione = ? WHERE idPosizione = ?";
+        try {
+            Connection conn = DatabaseManager.getConnection();
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                if (idVolontario != null) {
+                    ps.setInt(1, idVolontario);
+                } else {
+                    ps.setNull(1, Types.INTEGER);
+                }
+                if (dataAssegnazione != null) {
+                    ps.setString(2, dataAssegnazione.toString());
+                } else {
+                    ps.setNull(2, Types.VARCHAR);
+                }
+                ps.setInt(3, idPosizione);
+                ps.executeUpdate();
+                logger.info("Aggiornata posizione id={} con volontario id={}", idPosizione, idVolontario);
+            }
+        } catch (SQLException e) {
+            logger.error("Errore durante aggiornaAssegnazionePosizione({}): {}", idPosizione, e.getMessage());
+            throw new RuntimeException("Errore DB durante aggiornaAssegnazionePosizione", e);
+        }
     }
 }
