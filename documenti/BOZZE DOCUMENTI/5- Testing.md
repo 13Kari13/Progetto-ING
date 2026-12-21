@@ -173,6 +173,24 @@ Prima e dopo ogni test, gli utenti fittizi di prova vengono rimossi dal database
 
 *Figura 5: test di autenticazione e permessi eseguito in Eclipse con esito 4/4 positivo su database SQLite reale.*
 
+### 4.6 Simulazione mezzi, persistenza flotta e segnalazione assenza (`MezzoAssenzaTest.java`)
+
+Questa suite è stata scritta nel pacchetto **WP10** (sub-issue #87 e #89) per collaudare sia la logica di business in memoria sia la persistenza reale su database SQLite (`MezzoDAOImpl` e `UtenteDAO`):
+1. **FUN.30 e FUN.34 (Mezzi, stato e parametri simulati su richiesta):** verifica che `Dotazione.simulaParametro()` e `MezzoService.simulaEVerificaDotazioni()` aggiornino il valore simulato ricalcolando automaticamente lo stato (`OK`, `CARENTE`, `NON_OPERATIVA`), e che `MezzoDAOImpl` persista correttamente su SQLite l'ambulanza, le sue dotazioni e i cambi di stato (`NFR.2`).
+2. **FUN.13, FUN.14 e DOM.7 (Segnalazione assenza):** verifica che il volontario possa annullare l'iscrizione solo prima dell'inizio del turno, che un turno `CONFERMATO` torni `INCOMPLETO` se perde un componente, e che entro la soglia configurabile di 48 ore venga segnalato l'annullamento ravvicinato per avviare lo Smart Dispatch.
+
+| ID | Metodo | Scenario | Dati di input | Risultato atteso | Esito |
+|:---:|:---|:---|:---|:---|:---:|
+| **TC-MEZ-01** | `testSimulazioneParametriDotazioneSuRichiesta()` | Simulazione ossigeno e controllo carenza | Bombola O2 con soglia `50.0 bar`, prima simulazione casuale e poi valore forzato a `30.0 bar` | Lo stato si allinea al valore simulato; a `30.0 bar` passa a `CARENTE`, `isConforme()` e `verificaDotazioni()` restituiscono `false` | PASS |
+| **TC-MEZ-02** | `testPersistenzaMezzoEDotazioniSuSQLite()` | Salvataggio reale su SQLite e cambio stato | Ambulanza `TEST_CRI_01` con dotazione Ossigeno (`110.0 bar`), salvata con `MezzoDAOImpl` e messa `IN_MANUTENZIONE` via `MezzoService` | ID generato > 0, mezzo e dotazione riletti da SQLite, stato aggiornato sul DB a `IN_MANUTENZIONE` | PASS |
+| **TC-ASS-01** | `testSegnalazioneAssenzaNormaleERavvicinata()` | Annullamento ravvicinato (entro 48h) da turno confermato | Turno `CONFERMATO` il 25/12/2026 h 08:00; assenza segnalata 24 ore prima (24/12 h 08:00) | Annullamento riuscito, `isAnnullamentoRavvicinato() == true`, posizione liberata e turno tornato `INCOMPLETO` | PASS |
+| **TC-ASS-02** | `testSegnalazioneAssenzaConLargoAnticipo_NonRavvicinata()` | Annullamento con largo anticipo (> 48h) | Turno il 25/12/2026 h 08:00; assenza segnalata 72 ore prima (22/12 h 08:00) | Annullamento riuscito, `isAnnullamentoRavvicinato() == false`, posizione liberata | PASS |
+| **TC-ASS-03** | `testSegnalazioneAssenzaBloccataSeTurnoIniziato()` | Tentativo annullamento su turno già in corso | Turno in stato `OPERATIVO` alle 09:00 (iniziato alle 08:00) | `isAnnullamentoRiuscito() == false`, posizione non liberata | PASS |
+
+![Esecuzione di MezzoAssenzaTest](../Immagini/test_mezzo_assenza_verde.png)
+
+*Figura 6: suite di test WP10 su simulazione dotazioni, persistenza SQLite dei mezzi e segnalazione assenza eseguita in Eclipse, 5 test su 5 superati in 2.817 secondi.*
+
 ------------------------------------------------------------------------
 
 ## 5. Tracciabilità tra requisiti e test
@@ -187,9 +205,13 @@ La tabella dice quali requisiti sono già controllati da qualche test e quali no
 | FUN.2 | Permessi per ruolo (Capoturno eredita il Volontario, Admin separato) | TC-AUTH-04 | Verificato |
 | FUN.11 | Controllo di qualifiche e riposo prima dell'iscrizione | TC-RIP-01, TC-RIP-02, TC-LIM-01...04 (le regole sono testate, ma non ancora collegate all'iscrizione) | Parziale |
 | FUN.12 | Messaggio che spiega quale requisito manca | TC-RIP-02, TC-RIP-04, TC-LIM-02 | Parziale |
+| FUN.13 | Permettere al volontario di annullare l'iscrizione a un turno non iniziato | TC-ASS-01, TC-ASS-02, TC-ASS-03 | Verificato (collegamento opzionale a `UtenteDAO` per SQLite) |
+| FUN.14 | Ricerca sostituti se annullamento avviene entro la soglia (48 ore) | TC-ASS-01, TC-ASS-02 | Parziale (rilevazione ravvicinata e non ravvicinata testate; da agganciare a `SmartDispatchService`) |
+| FUN.30 | Impostare stato di un mezzo (disponibile, manutenzione, fuori servizio) | TC-MEZ-02 | Verificato |
+| FUN.34 | Simulazione su richiesta dei parametri di bordo e segnalazione carenze | TC-MEZ-01 | Verificato |
 | DOM.7 | Soglie configurabili (annullamento, scadenza qualifiche, parametri di bordo) | Nessuno | Da fare |
 | NFR.1 | Funzionamento con Java 21 su Windows, Ubuntu e macOS | TC-DB-01 (percorso relativo del database). Il resto è provato a mano sui nostri PC | Parziale |
-| NFR.2 | I dati restano salvati nel database locale | TC-DB-02, TC-DAO-01 (scrittura e lettura da file SQLite) | Parziale |
+| NFR.2 | I dati restano salvati nel database locale | TC-DB-02, TC-DAO-01, TC-MEZ-02 | Verificato |
 | NFR.3 (rischio R1) | Nessun errore per accessi concorrenti al database | Nessuno (la modalità WAL è attiva ma non testata) | Da fare |
 | NFR.5 | Regole di dominio testate con JUnit, copertura della logica di business di almeno l'80% | Report JaCoCo, sezione 6 | In corso |
 | NFR.8 | Nessuna password memorizzata in chiaro nel database (SHA-256) | TC-AUTH-01 | Verificato |
@@ -239,6 +261,8 @@ Dopo l'unione dei package di validazione e l'aggiunta dei test sui casi limite i
 -   Test unitari sui servizi applicativi (`TurnoServiceTest`).
 -   Test della ricerca e assegnazione dei sostituti (Smart Dispatch).
 -   Test sulle soglie configurabili di DOM.7.
+-   Collegamento opzionale di `AssenzaService` con `SmartDispatchService` e `NotificaDAO` per inviare avvisi al Capoturno in caso di annullamento ravvicinato.
+- Fix delle colonne SQL in `TurnoDAOImpl.java` per allineamento con `schema.sql`.
 
 **Fase 4 (MS4)**
 
