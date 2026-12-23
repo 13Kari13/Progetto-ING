@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -26,8 +27,8 @@ public class TurnoDAOImpl implements TurnoDAO {
             return;
         }
 
-        String sqlTurno = "UPDATE turno SET stato = ?, id_mezzo = ? WHERE id = ?";
-        String sqlPosizione = "UPDATE posizione_turno SET id_utente = ? WHERE id = ?";
+        String sqlTurno = "UPDATE turno SET stato = ?, idMezzo = ? WHERE idTurno = ?";
+        String sqlPosizione = "UPDATE posizione_turno SET idVolontario = ? WHERE idPosizione = ?";
 
         try (Connection conn = DatabaseManager.getConnection()) {
             conn.setAutoCommit(false); // Transazione atomica: o salva tutto o fa rollback
@@ -37,7 +38,7 @@ public class TurnoDAOImpl implements TurnoDAO {
                 if (turno.getMezzo() != null) {
                     psTurno.setInt(2, turno.getMezzo().getIdMezzo());
                 } else {
-                    psTurno.setNull(2, java.sql.Types.INTEGER);
+                    psTurno.setNull(2, Types.INTEGER);
                 }
                 psTurno.setInt(3, turno.getIdTurno());
                 psTurno.executeUpdate();
@@ -49,7 +50,7 @@ public class TurnoDAOImpl implements TurnoDAO {
                         if (pos.getUtenteAssegnato() != null) {
                             psPos.setInt(1, pos.getUtenteAssegnato().getIdUtente());
                         } else {
-                            psPos.setNull(1, java.sql.Types.INTEGER);
+                            psPos.setNull(1, Types.INTEGER);
                         }
                         psPos.setInt(2, pos.getIdPosizione());
                         psPos.addBatch();
@@ -74,7 +75,7 @@ public class TurnoDAOImpl implements TurnoDAO {
             return risultati;
         }
 
-        String sql = "SELECT id, data, ora_inizio, ora_fine, stato, id_mezzo FROM turno WHERE data = ?";
+        String sql = "SELECT idTurno, data, oraInizio, oraFine, stato, idMezzo FROM turno WHERE data = ?";
 
         try (Connection conn = DatabaseManager.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -101,10 +102,10 @@ public class TurnoDAOImpl implements TurnoDAO {
         List<Turno> risultati = new ArrayList<>();
 
         String sql = """
-                SELECT DISTINCT t.id, t.data, t.ora_inizio, t.ora_fine, t.stato, t.id_mezzo
+                SELECT DISTINCT t.idTurno, t.data, t.oraInizio, t.oraFine, t.stato, t.idMezzo
                 FROM turno t
-                JOIN posizione_turno p ON t.id = p.id_turno
-                WHERE p.id_utente = ?
+                JOIN posizione_turno p ON t.idTurno = p.idTurno
+                WHERE p.idVolontario = ?
                 """;
 
         try (Connection conn = DatabaseManager.getConnection();
@@ -128,10 +129,10 @@ public class TurnoDAOImpl implements TurnoDAO {
      * Metodo helper per trasformare una riga del ResultSet in un oggetto Turno.
      */
     private Turno mappaTurno(ResultSet rs) throws SQLException {
-        int id = rs.getInt("id");
+        int id = rs.getInt("idTurno");
         LocalDate data = LocalDate.parse(rs.getString("data"));
-        LocalTime oraInizio = LocalTime.parse(rs.getString("ora_inizio"));
-        LocalTime oraFine = LocalTime.parse(rs.getString("ora_fine"));
+        LocalTime oraInizio = LocalTime.parse(rs.getString("oraInizio"));
+        LocalTime oraFine = LocalTime.parse(rs.getString("oraFine"));
         StatoTurno stato = StatoTurno.valueOf(rs.getString("stato"));
 
         Turno turno = new Turno();
@@ -141,7 +142,7 @@ public class TurnoDAOImpl implements TurnoDAO {
         turno.setOraFine(oraFine);
         turno.setStato(stato);
 
-        int idMezzo = rs.getInt("id_mezzo");
+        int idMezzo = rs.getInt("idMezzo");
         if (!rs.wasNull()) {
             Mezzo mezzo = new Mezzo();
             mezzo.setIdMezzo(idMezzo);
