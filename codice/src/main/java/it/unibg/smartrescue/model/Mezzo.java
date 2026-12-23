@@ -124,4 +124,17 @@ public class Mezzo {
     public void setDotazioni(List<Dotazione> dotazioni) {
         this.dotazioni = dotazioni != null ? dotazioni : new ArrayList<>();
     }
+    
+    /**
+     * Esegue su richiesta la simulazione dei parametri telemetrici di tutte le dotazioni a bordo (FUN.34).
+     */
+    public void simulaParametriSuRichiesta() {
+        if (dotazioni != null) {
+            for (Dotazione d : dotazioni) {
+                if (d != null) {
+                    d.simulaParametro();
+                }
+            }
+        }
+    }
 }
