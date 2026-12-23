@@ -30,8 +30,10 @@ public class TurnoDAOImpl implements TurnoDAO {
         String sqlTurno = "UPDATE turno SET stato = ?, idMezzo = ? WHERE idTurno = ?";
         String sqlPosizione = "UPDATE posizione_turno SET idVolontario = ? WHERE idPosizione = ?";
 
-        try (Connection conn = DatabaseManager.getConnection()) {
-            conn.setAutoCommit(false); // Transazione atomica: o salva tutto o fa rollback
+        Connection conn = null;
+        try {
+            conn = DatabaseManager.getConnection();
+            conn.setAutoCommit(false);
 
             try (PreparedStatement psTurno = conn.prepareStatement(sqlTurno)) {
                 psTurno.setString(1, turno.getStato().name());
@@ -61,7 +63,22 @@ public class TurnoDAOImpl implements TurnoDAO {
 
             conn.commit();
         } catch (SQLException e) {
+            if (conn != null) {
+                try {
+                    conn.rollback();
+                } catch (SQLException ex) {
+                    // ignora eventuale errore sul rollback
+                }
+            }
             throw new RuntimeException("Errore durante l'aggiornamento del turno su DB: " + e.getMessage(), e);
+        } finally {
+            if (conn != null) {
+                try {
+                    conn.setAutoCommit(true);
+                } catch (SQLException ex) {
+                    // ignora eventuale errore nel ripristino dell'autoCommit
+                }
+            }
         }
     }
 
@@ -77,14 +94,15 @@ public class TurnoDAOImpl implements TurnoDAO {
 
         String sql = "SELECT idTurno, data, oraInizio, oraFine, stato, idMezzo FROM turno WHERE data = ?";
 
-        try (Connection conn = DatabaseManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        try {
+            Connection conn = DatabaseManager.getConnection();
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, data.toString());
 
-            ps.setString(1, data.toString());
-
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    risultati.add(mappaTurno(rs));
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        risultati.add(mappaTurno(rs));
+                    }
                 }
             }
         } catch (SQLException e) {
@@ -108,14 +126,15 @@ public class TurnoDAOImpl implements TurnoDAO {
                 WHERE p.idVolontario = ?
                 """;
 
-        try (Connection conn = DatabaseManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        try {
+            Connection conn = DatabaseManager.getConnection();
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, idVolontario);
 
-            ps.setInt(1, idVolontario);
-
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    risultati.add(mappaTurno(rs));
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        risultati.add(mappaTurno(rs));
+                    }
                 }
             }
         } catch (SQLException e) {
