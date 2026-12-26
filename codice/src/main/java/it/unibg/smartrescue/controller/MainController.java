@@ -1,14 +1,21 @@
 package it.unibg.smartrescue.controller;
 
-import java.time.LocalDate;
-import java.time.YearMonth;
-import java.time.format.DateTimeFormatter;
-import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
-
+import it.unibg.smartrescue.dao.AreaServizioDAO;
+import it.unibg.smartrescue.dao.AreaServizioDAOImpl;
+import it.unibg.smartrescue.dao.TurnoDAO;
+import it.unibg.smartrescue.dao.TurnoDAOImpl;
+import it.unibg.smartrescue.database.DemoDataSeeder;
+import it.unibg.smartrescue.model.AreaServizio;
+import it.unibg.smartrescue.model.CategoriaServizio;
+import it.unibg.smartrescue.model.LivelloCopertura;
+import it.unibg.smartrescue.model.PosizioneTurno;
 import it.unibg.smartrescue.model.RuoloUtente;
+import it.unibg.smartrescue.model.Turno;
 import it.unibg.smartrescue.model.Utente;
+import it.unibg.smartrescue.service.AuthService;
+import it.unibg.smartrescue.service.TurnoService;
+import it.unibg.smartrescue.service.validazione.EsitoValidazione;
+import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
@@ -20,50 +27,68 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * Controller principale della finestra JavaFX di Smart Rescue System.
- * Gestisce la navigazione dinamica per ruolo (FUN.2, GUI.2), la Home (GUI.1, GUI.3),
- * il Calendario turni interattivo (GUI.4, GUI.5, GUI.9), il Profilo a tab (GUI.7, GUI.8)
- * e i dialoghi di errore requisiti e conferma annullamento (GUI.6, GUI.13).
- *
- * @version 1.4
- * @since 2026-12-23
+ * Integra navigazione per ruolo (#94), messaggi requisiti (#97), servizi separati per categoria (#98),
+ * calendario reale a semafori verde/giallo/rosso (#95) e operazioni I/O su thread separato (#96).
  */
 public class MainController {
+
+    private static final Logger logger = LogManager.getLogger(MainController.class);
 
     @FXML private Button btnHome;
     @FXML private Button btnCalendario;
     @FXML private Button btnStatoTurno;
     @FXML private Button btnProfilo;
-
     @FXML private Button btnAdminMezzi;
     @FXML private Button btnAdminTurni;
     @FXML private Button btnAdminVolontari;
-
     @FXML private Label lblNomeUtente;
     @FXML private Label lblRuoloUtente;
     @FXML private StackPane contentArea;
 
+    private final AreaServizioDAO areaDAO = new AreaServizioDAOImpl();
+    private final TurnoDAO turnoDAO = new TurnoDAOImpl();
+    private final TurnoService turnoService = new TurnoService(turnoDAO);
+    private final AuthService authService = new AuthService();
+
     private Utente utenteCorrente;
-    private int giornoSelezionato = 10;
-    private String areaSelezionata = "H12";
+    private int giornoSelezionato = LocalDate.now().getDayOfMonth();
+    private CategoriaServizio categoriaSelezionata = null;
+    private String areaSelezionata = "Tutte";
     private String tabProfiloSelezionato = "Qualifiche";
 
-    /**
-     * Imposta l'utente autenticato e configura le voci di menu in base al ruolo:
-     * - Volontario: Home, Calendario turni, Profilo (GUI.2)
-     * - Capoturno: funzioni Volontario + Stato del turno (FUN.2, GUI.2)
-     * - Amministratore: Mezzi, Pianifica turni, Volontari e qualifiche
-     *
-     * @param utente utente autenticato
-     */
+    private static class DatiCalendario {
+        final List<AreaServizio> aree;
+        final List<Turno> turniDelMese;
+
+        DatiCalendario(List<AreaServizio> aree, List<Turno> turniDelMese) {
+            this.aree = aree;
+            this.turniDelMese = turniDelMese;
+        }
+    }
+
     public void impostaUtente(Utente utente) {
         this.utenteCorrente = utente;
         lblNomeUtente.setText(utente.getNome() + " " + utente.getCognome());
@@ -78,7 +103,6 @@ public class MainController {
         impostaVisibilita(btnCalendario, isVolontario || isCapoturno);
         impostaVisibilita(btnProfilo, isVolontario || isCapoturno);
         impostaVisibilita(btnStatoTurno, isCapoturno);
-
         impostaVisibilita(btnAdminMezzi, isAdmin);
         impostaVisibilita(btnAdminTurni, isAdmin);
         impostaVisibilita(btnAdminVolontari, isAdmin);
@@ -93,34 +117,48 @@ public class MainController {
     @FXML
     private void mostraHome() {
         attivaBottone(btnHome);
+        cambiaVista(creaIndicatoreCaricamento("Caricamento bacheca e servizi da SQLite..."));
 
+        Task<DatiCalendario> task = new Task<>() {
+            @Override
+            protected DatiCalendario call() {
+                logger.info("Caricamento Home su thread separato: {}", Thread.currentThread().getName());
+                DemoDataSeeder.inizializzaDatiDemoSeVuoto();
+                return new DatiCalendario(areaDAO.trovaTutte(), turnoDAO.findByMeseConDettagli(YearMonth.now()));
+            }
+        };
+
+        task.setOnSucceeded(e -> costruisciVistaHome(task.getValue()));
+        task.setOnFailed(e -> {
+            logger.error("Errore durante il caricamento della Home", task.getException());
+            mostraErroreGenerico("Impossibile caricare i dati dal database.");
+        });
+        avviaTaskInBackground(task);
+    }
+
+    private void costruisciVistaHome(DatiCalendario dati) {
         VBox box = new VBox(20);
         box.setStyle("-fx-padding: 4;");
 
-        // Intestazione
         VBox header = new VBox(4);
         String nome = (utenteCorrente != null) ? utenteCorrente.getNome() : "Volontario";
         Label titolo = new Label("Ciao " + nome);
         titolo.getStyleClass().add("page-title");
-
         String dataOggi = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.ITALIAN));
         Label sottotitolo = new Label(dataOggi.substring(0, 1).toUpperCase() + dataOggi.substring(1) + " · Sede CRI di Bergamo");
         sottotitolo.setStyle("-fx-text-fill: #64748B; -fx-font-size: 13px;");
         header.getChildren().addAll(titolo, sottotitolo);
 
-        // Banner scadenze qualifiche (GUI.3 + GUI.9)
         HBox alertScadenze = new HBox(12);
         alertScadenze.setAlignment(Pos.CENTER_LEFT);
         alertScadenze.getStyleClass().add("alert-warning");
-
-        Label lblAvviso = new Label("⚠ Hai 1 patente scaduta e 1 qualifica in scadenza. Senza la patente di servizio non puoi iscriverti come Autista.");
+        Label lblAvviso = new Label("⚠ Verifica sempre le scadenze dei tuoi brevetti e della patente di servizio prima di candidarti.");
         lblAvviso.setStyle("-fx-text-fill: #92400E; -fx-font-weight: bold;");
         lblAvviso.setWrapText(true);
-
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-
         Button btnVaiProfilo = new Button("Vai al profilo");
+        btnVaiProfilo.setMinWidth(Region.USE_PREF_SIZE);
         btnVaiProfilo.getStyleClass().add("btn-secondary");
         btnVaiProfilo.setOnAction(e -> {
             tabProfiloSelezionato = "Patenti e scadenze";
@@ -128,56 +166,85 @@ public class MainController {
         });
         alertScadenze.getChildren().addAll(lblAvviso, spacer, btnVaiProfilo);
 
-        // Griglia a 2 colonne: Prossimi turni (sinistra) + Comunicazioni (destra)
         HBox rowSuperiore = new HBox(16);
-
         VBox cardTurni = new VBox(12);
         cardTurni.getStyleClass().add("card");
         HBox.setHgrow(cardTurni, Priority.ALWAYS);
-
-        Label lblTurni = new Label("I miei prossimi turni");
+        Label lblTurni = new Label("Prossimi turni in calendario");
         lblTurni.getStyleClass().add("section-title");
+        cardTurni.getChildren().add(lblTurni);
 
-        cardTurni.getChildren().addAll(
-                lblTurni,
-                creaRigaTurnoHome("MAR", "10", "H12 · Soccorritore", "08:00–20:00 · Mezzo AMB-12", "✓ Confermato", "badge-green"),
-                creaRigaTurnoHome("SAB", "21", "H12 · Soccorritore", "08:00–20:00 · Mezzo da assegnare", "● Iscritto", "badge-yellow"),
-                creaRigaTurnoHome("GIO", "26", "Centralino · Volontario", "20:30–22:00 · Sede", "● Iscritto", "badge-yellow")
-        );
+        List<Turno> prossimi = dati.turniDelMese.stream().limit(3).toList();
+        if (prossimi.isEmpty()) {
+            cardTurni.getChildren().add(new Label("Nessun turno pianificato per questo mese."));
+        } else {
+            DateTimeFormatter fmtGiorno = DateTimeFormatter.ofPattern("EEE", Locale.ITALIAN);
+            for (Turno t : prossimi) {
+                String gSett = t.getData().format(fmtGiorno).toUpperCase();
+                String num = String.valueOf(t.getData().getDayOfMonth());
+                String areaNome = (t.getAreaServizio() != null) ? t.getAreaServizio().getNome() : "Turno";
+                String mezzoInfo = (t.getMezzo() != null) ? " · Mezzo " + t.getMezzo().getModello() : " · Sede";
+                String dettaglio = t.getOraInizio() + "–" + t.getOraFine() + mezzoInfo;
+
+                LivelloCopertura cov = t.calcolaCopertura();
+                String badgeText = switch (cov) {
+                    case VERDE -> "✓ Coperto";
+                    case GIALLO -> "● Posti liberi";
+                    case ROSSO -> "! Scoperto";
+                };
+                String badgeCss = switch (cov) {
+                    case VERDE -> "badge-green";
+                    case GIALLO -> "badge-yellow";
+                    case ROSSO -> "badge-red";
+                };
+                cardTurni.getChildren().add(creaRigaTurnoHome(gSett, num, areaNome, dettaglio, badgeText, badgeCss, t));
+            }
+        }
 
         VBox cardComunicazioni = new VBox(12);
         cardComunicazioni.getStyleClass().add("card");
-        cardComunicazioni.setPrefWidth(340);
-
+        cardComunicazioni.setPrefWidth(320);
         Label lblCom = new Label("Comunicazioni");
         lblCom.getStyleClass().add("section-title");
         cardComunicazioni.getChildren().addAll(
                 lblCom,
-                creaRigaComunicazione("Cercasi autista per H12 del 10 novembre", "Ieri, 18:45"),
-                creaRigaComunicazione("La tua patente di servizio è scaduta il 12/09/2026", "12 settembre"),
-                creaRigaComunicazione("Il turno del 21 novembre è stato confermato", "5 novembre")
+                creaRigaComunicazione("Dati caricati da SQLite su thread separato", "Adesso"),
+                creaRigaComunicazione("Ricorda il riposo minimo di 8 ore tra due turni (DOM.1)", "Regolamento CRI")
         );
-
         rowSuperiore.getChildren().addAll(cardTurni, cardComunicazioni);
 
-        // Card inferiore: Aree di servizio cliccabili (FUN.6)
-        VBox cardAree = new VBox(12);
+        VBox cardAree = new VBox(14);
         cardAree.getStyleClass().add("card");
-        Label lblAree = new Label("Aree di servizio");
+        Label lblAree = new Label("Aree di servizio suddivise per categoria");
         lblAree.getStyleClass().add("section-title");
+        cardAree.getChildren().add(lblAree);
 
-        HBox chipAree = new HBox(10,
-                creaBottoneArea("H12", "Emergenza"),
-                creaBottoneArea("H24", "Emergenza"),
-                creaBottoneArea("Centralino", "Emergenza"),
-                creaBottoneArea("Bimbambulanza", "Eventi"),
-                creaBottoneArea("Mensa", "Sociale"),
-                creaBottoneArea("Sportello sociale", "Sociale")
-        );
-        cardAree.getChildren().addAll(lblAree, chipAree);
+        Map<CategoriaServizio, List<AreaServizio>> perCategoria = dati.aree.stream()
+                .collect(Collectors.groupingBy(AreaServizio::getCategoria, LinkedHashMap::new, Collectors.toList()));
+
+        for (Map.Entry<CategoriaServizio, List<AreaServizio>> entry : perCategoria.entrySet()) {
+            VBox bloccoCat = new VBox(6);
+            Label lblCat = new Label(formattaCategoria(entry.getKey()));
+            lblCat.setStyle("-fx-font-weight: bold; -fx-text-fill: #0284C7; -fx-font-size: 12.5px;");
+
+            FlowPane flow = new FlowPane(8, 8);
+            for (AreaServizio area : entry.getValue()) {
+                Button b = new Button(area.getNome());
+                b.setMinWidth(Region.USE_PREF_SIZE);
+                b.getStyleClass().add("btn-secondary");
+                b.setTooltip(new Tooltip(area.getDescrizione()));
+                b.setOnAction(e -> {
+                    categoriaSelezionata = area.getCategoria();
+                    areaSelezionata = area.getNome();
+                    mostraCalendario();
+                });
+                flow.getChildren().add(b);
+            }
+            bloccoCat.getChildren().addAll(lblCat, flow);
+            cardAree.getChildren().add(bloccoCat);
+        }
 
         box.getChildren().addAll(header, alertScadenze, rowSuperiore, cardAree);
-
         ScrollPane scroll = new ScrollPane(box);
         scroll.setFitToWidth(true);
         scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
@@ -187,52 +254,119 @@ public class MainController {
     @FXML
     private void mostraCalendario() {
         attivaBottone(btnCalendario);
+        cambiaVista(creaIndicatoreCaricamento("Caricamento calendario e turni in corso..."));
 
-        VBox box = new VBox(18);
+        YearMonth meseCorrente = YearMonth.now();
 
-        // Intestazione
+        Task<DatiCalendario> task = new Task<>() {
+            @Override
+            protected DatiCalendario call() {
+                logger.info("Query calendario mese {} su thread: {}", meseCorrente, Thread.currentThread().getName());
+                DemoDataSeeder.inizializzaDatiDemoSeVuoto();
+                return new DatiCalendario(areaDAO.trovaTutte(), turnoDAO.findByMeseConDettagli(meseCorrente));
+            }
+        };
+
+        task.setOnSucceeded(e -> costruisciVistaCalendario(meseCorrente, task.getValue()));
+        task.setOnFailed(e -> {
+            logger.error("Errore durante il caricamento del calendario", task.getException());
+            mostraErroreGenerico("Errore durante la lettura dei turni dal database.");
+        });
+        avviaTaskInBackground(task);
+    }
+
+    private void costruisciVistaCalendario(YearMonth meseCorrente, DatiCalendario dati) {
+        VBox box = new VBox(14);
+
         VBox header = new VBox(4);
-        Label titolo = new Label("Calendario turni · " + areaSelezionata);
+        String titoloFiltro = "Tutte".equals(areaSelezionata)
+                ? (categoriaSelezionata == null ? "Tutte le attività" : formattaCategoria(categoriaSelezionata))
+                : areaSelezionata;
+        Label titolo = new Label("Calendario turni · " + titoloFiltro);
         titolo.getStyleClass().add("page-title");
-        Label sub = new Label("Scegli area di servizio e giorno per consultare posizioni, requisiti, copertura e mezzo.");
+        Label sub = new Label("Seleziona categoria, area e giorno per consultare la copertura a semafori (Verde/Giallo/Rosso).");
         sub.setStyle("-fx-text-fill: #64748B;");
         header.getChildren().addAll(titolo, sub);
 
-        // Filtro rapido aree cliccabile (GUI.4)
-        HBox filtriAree = new HBox(8);
-        String[] aree = {"H12", "H24", "Centralino", "Bimbambulanza", "Mensa", "Sportello sociale"};
-        for (String area : aree) {
-            Button b = new Button(area);
-            b.getStyleClass().add(area.equals(areaSelezionata) ? "btn-primary" : "btn-secondary");
-            b.setOnAction(e -> {
-                areaSelezionata = area;
+        // FlowPane così nessun bottone viene mai tagliato con "..."
+        FlowPane filtriCategorie = new FlowPane(8, 8);
+        Button btnTutteCat = new Button("Tutte le categorie");
+        btnTutteCat.setMinWidth(Region.USE_PREF_SIZE);
+        btnTutteCat.getStyleClass().add(categoriaSelezionata == null ? "btn-primary" : "btn-secondary");
+        btnTutteCat.setOnAction(e -> {
+            categoriaSelezionata = null;
+            areaSelezionata = "Tutte";
+            mostraCalendario();
+        });
+        filtriCategorie.getChildren().add(btnTutteCat);
+
+        for (CategoriaServizio cat : CategoriaServizio.values()) {
+            Button bCat = new Button(formattaCategoria(cat));
+            bCat.setMinWidth(Region.USE_PREF_SIZE);
+            bCat.getStyleClass().add(cat == categoriaSelezionata ? "btn-primary" : "btn-secondary");
+            bCat.setOnAction(e -> {
+                categoriaSelezionata = cat;
+                areaSelezionata = "Tutte";
                 mostraCalendario();
             });
-            filtriAree.getChildren().add(b);
+            filtriCategorie.getChildren().add(bCat);
         }
 
-        // Layout principale: Griglia calendario (sinistra) + Dettaglio turno (destra)
+        FlowPane filtriAree = new FlowPane(8, 8);
+        Button btnTutteAree = new Button("Tutte le aree");
+        btnTutteAree.setMinWidth(Region.USE_PREF_SIZE);
+        btnTutteAree.getStyleClass().add("Tutte".equals(areaSelezionata) ? "btn-primary" : "btn-secondary");
+        btnTutteAree.setOnAction(e -> {
+            areaSelezionata = "Tutte";
+            mostraCalendario();
+        });
+        filtriAree.getChildren().add(btnTutteAree);
+
+        List<AreaServizio> areeFiltrate = dati.aree.stream()
+                .filter(a -> categoriaSelezionata == null || a.getCategoria() == categoriaSelezionata)
+                .toList();
+
+        for (AreaServizio area : areeFiltrate) {
+            Button bArea = new Button(area.getNome());
+            bArea.setMinWidth(Region.USE_PREF_SIZE);
+            bArea.getStyleClass().add(area.getNome().equals(areaSelezionata) ? "btn-primary" : "btn-secondary");
+            bArea.setOnAction(e -> {
+                areaSelezionata = area.getNome();
+                mostraCalendario();
+            });
+            filtriAree.getChildren().add(bArea);
+        }
+
+        List<Turno> turniVisibili = dati.turniDelMese.stream()
+                .filter(t -> categoriaSelezionata == null
+                        || (t.getAreaServizio() != null && t.getAreaServizio().getCategoria() == categoriaSelezionata))
+                .filter(t -> "Tutte".equals(areaSelezionata)
+                        || (t.getAreaServizio() != null && areaSelezionata.equals(t.getAreaServizio().getNome())))
+                .toList();
+
+        Map<Integer, List<Turno>> turniPerGiorno = turniVisibili.stream()
+                .collect(Collectors.groupingBy(t -> t.getData().getDayOfMonth()));
+
         HBox contenuto = new HBox(16);
 
-        // --- CARD CALENDARIO MENSILE ---
         VBox cardCal = new VBox(12);
         cardCal.getStyleClass().add("card");
-        cardCal.setPrefWidth(420);
+        cardCal.setMinWidth(395);
+        cardCal.setPrefWidth(395);
 
-        YearMonth meseCorrente = YearMonth.now();
         String nomeMese = meseCorrente.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ITALIAN));
         Label lblMese = new Label(nomeMese.substring(0, 1).toUpperCase() + nomeMese.substring(1));
         lblMese.getStyleClass().add("section-title");
 
         GridPane griglia = new GridPane();
-        griglia.setHgap(6);
-        griglia.setVgap(6);
+        griglia.setHgap(5);
+        griglia.setVgap(5);
 
         String[] giorni = {"L", "M", "M", "G", "V", "S", "D"};
         for (int col = 0; col < 7; col++) {
             Label g = new Label(giorni[col]);
             g.setStyle("-fx-font-weight: bold; -fx-text-fill: #64748B; -fx-padding: 4 0 4 0;");
-            g.setMinWidth(44);
+            g.setMinWidth(46);
             g.setAlignment(Pos.CENTER);
             griglia.add(g, col, 0);
         }
@@ -241,116 +375,211 @@ public class MainController {
         int offset = primo.getDayOfWeek().getValue() - 1;
         int giorniMese = meseCorrente.lengthOfMonth();
 
-        // --- CARD DETTAGLIO TURNO ---
-        VBox cardDettaglio = new VBox(14);
-        cardDettaglio.getStyleClass().add("card");
-        HBox.setHgrow(cardDettaglio, Priority.ALWAYS);
-
-        Runnable aggiornaDettaglio = () -> {
-            cardDettaglio.getChildren().clear();
-            boolean richiedeMezzo = areaSelezionata.equals("H12")
-                    || areaSelezionata.equals("H24")
-                    || areaSelezionata.equals("Bimbambulanza");
-
-            String orario = switch (areaSelezionata) {
-                case "H12" -> "08:00–20:00";
-                case "H24" -> "00:00–24:00";
-                case "Centralino" -> "20:30–22:00";
-                case "Mensa" -> "18:00–21:00";
-                case "Sportello sociale" -> "09:00–13:00";
-                default -> "09:00–17:00";
-            };
-
-            Label lblTurno = new Label("Giorno " + giornoSelezionato + " · " + areaSelezionata + " (" + orario + ")");
-            lblTurno.getStyleClass().add("section-title");
-
-            if (giornoSelezionato % 4 == 0) {
-                Label lblInfo = new Label(richiedeMezzo
-                        ? "Mezzo: AMB-12 (Disponibile) · Ossigeno OK · Defibrillatore OK"
-                        : "Attività di sede (nessun mezzo richiesto)");
-                lblInfo.setStyle("-fx-text-fill: #475569;");
-                VBox posizioni = new VBox(10,
-                        creaRigaPosizione(richiedeMezzo ? "Capo equipaggio" : "Referente",
-                                richiedeMezzo ? "Qualifica capo equipaggio" : "Nessun requisito speciale",
-                                "Giulia Ferri", false),
-                        creaRigaPosizione(richiedeMezzo ? "Autista" : "Volontario",
-                                richiedeMezzo ? "Patente di servizio + Autista soccorritore" : "Operatore sociale",
-                                "Paolo Gentile", false)
-                );
-                cardDettaglio.getChildren().addAll(lblTurno, lblInfo, posizioni);
-            } else if (giornoSelezionato % 3 == 0 || giornoSelezionato == 10) {
-                Label lblInfo = new Label(richiedeMezzo
-                        ? "Mezzo: AMB-12 (Disponibile) · Ossigeno OK · Defibrillatore OK"
-                        : "Attività di sede (nessun mezzo richiesto)");
-                lblInfo.setStyle("-fx-text-fill: #475569;");
-
-                VBox posizioni = new VBox(10);
-                if (richiedeMezzo) {
-                    posizioni.getChildren().addAll(
-                            creaRigaPosizione("Capo equipaggio", "Qualifica capo equipaggio", "Giulia Ferri", false),
-                            creaRigaPosizione("Autista", "Patente di servizio + Autista soccorritore", "Posto libero", true),
-                            creaRigaPosizione("Soccorritore", "Soccorritore base", "Marco Bellini", false),
-                            creaRigaPosizione("Soccorritore", "Soccorritore base", "Posto libero", true)
-                    );
-                } else {
-                    posizioni.getChildren().addAll(
-                            creaRigaPosizione("Referente attività", "Operatore sociale", "Giulia Ferri", false),
-                            creaRigaPosizione("Volontario", "Nessun requisito", "Posto libero", true),
-                            creaRigaPosizione("Volontario", "Nessun requisito", "Posto libero", true)
-                    );
-                }
-                cardDettaglio.getChildren().addAll(lblTurno, lblInfo, posizioni);
-            } else {
-                Label lblNessuno = new Label("Nessun turno attivo in questa data per " + areaSelezionata + ".");
-                lblNessuno.setStyle("-fx-text-fill: #64748B;");
-                cardDettaglio.getChildren().addAll(lblTurno, lblNessuno);
-            }
-        };
-
         for (int day = 1; day <= giorniMese; day++) {
             int idx = offset + day - 1;
             int col = idx % 7;
             int row = (idx / 7) + 1;
             final int giorno = day;
 
-            Button btnGiorno = new Button(String.valueOf(day));
-            btnGiorno.setMinSize(44, 38);
+            List<Turno> turniDelGiorno = turniPerGiorno.getOrDefault(day, List.of());
+            LivelloCopertura coperturaGiorno = calcolaCoperturaGiorno(turniDelGiorno);
+
+            String simbolo = "";
+            String statoDesc = "Nessun turno pianificato";
+            String styleBase;
+
+            if (coperturaGiorno == null) {
+                styleBase = "-fx-background-color: #F8FAFC; -fx-text-fill: #64748B;";
+            } else {
+                switch (coperturaGiorno) {
+                    case VERDE -> {
+                        simbolo = " ✓";
+                        statoDesc = "Coperto al 100%";
+                        styleBase = "-fx-background-color: #DCFCE7; -fx-text-fill: #166534; -fx-font-weight: bold;";
+                    }
+                    case GIALLO -> {
+                        simbolo = " ●";
+                        statoDesc = "Parzialmente coperto (posti liberi)";
+                        styleBase = "-fx-background-color: #FEF3C7; -fx-text-fill: #92400E; -fx-font-weight: bold;";
+                    }
+                    default -> {
+                        simbolo = " !";
+                        statoDesc = "Scoperto (0 volontari iscritti)";
+                        styleBase = "-fx-background-color: #FEE2E2; -fx-text-fill: #991B1B; -fx-font-weight: bold;";
+                    }
+                }
+            }
+
+            Button btnGiorno = new Button(day + simbolo);
+            btnGiorno.setMinSize(46, 38);
             btnGiorno.setCursor(Cursor.HAND);
+            btnGiorno.setTooltip(new Tooltip("Giorno " + day + ": " + statoDesc));
 
             if (day == giornoSelezionato) {
-                btnGiorno.setStyle("-fx-background-color: #0284C7; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 8;");
-            } else if (day % 4 == 0) {
-                btnGiorno.setStyle("-fx-background-color: #DCFCE7; -fx-text-fill: #166534; -fx-background-radius: 8;");
-            } else if (day % 3 == 0) {
-                btnGiorno.setStyle("-fx-background-color: #FEF3C7; -fx-text-fill: #92400E; -fx-background-radius: 8;");
+                btnGiorno.setStyle(styleBase + " -fx-border-color: #0284C7; -fx-border-width: 2; -fx-background-radius: 8; -fx-border-radius: 8;");
             } else {
-                btnGiorno.setStyle("-fx-background-color: #F8FAFC; -fx-text-fill: #0F172A; -fx-background-radius: 8;");
+                btnGiorno.setStyle(styleBase + " -fx-background-radius: 8;");
             }
 
             btnGiorno.setOnAction(e -> {
                 giornoSelezionato = giorno;
-                mostraCalendario();
+                costruisciVistaCalendario(meseCorrente, dati);
             });
             griglia.add(btnGiorno, col, row);
         }
 
-        aggiornaDettaglio.run();
-
-        // Legenda accessibile (GUI.9: colore + testo)
-        HBox legenda = new HBox(12,
-                creaBadge("● Coperto", "badge-green"),
+        HBox legenda = new HBox(8,
+                creaBadge("✓ Coperto", "badge-green"),
                 creaBadge("● Posti liberi", "badge-yellow"),
-                creaBadge("● Scoperto", "badge-red")
+                creaBadge("! Scoperto", "badge-red")
         );
-
         cardCal.getChildren().addAll(lblMese, griglia, legenda);
+
+        VBox cardDettaglio = new VBox(14);
+        cardDettaglio.getStyleClass().add("card");
+        cardDettaglio.setMinWidth(380);
+        HBox.setHgrow(cardDettaglio, Priority.ALWAYS);
+
+        List<Turno> turniGiorno = turniPerGiorno.getOrDefault(giornoSelezionato, List.of());
+        Label lblDettaglioTitolo = new Label("Giorno " + giornoSelezionato + " " + nomeMese + " · " + turniGiorno.size() + " turni trovati");
+        lblDettaglioTitolo.getStyleClass().add("section-title");
+        lblDettaglioTitolo.setWrapText(true);
+        cardDettaglio.getChildren().add(lblDettaglioTitolo);
+
+        if (turniGiorno.isEmpty()) {
+            Label lblVuoto = new Label("Nessun turno attivo in questa data per i filtri selezionati.");
+            lblVuoto.setStyle("-fx-text-fill: #64748B;");
+            cardDettaglio.getChildren().add(lblVuoto);
+        } else {
+            for (Turno t : turniGiorno) {
+                VBox boxTurno = new VBox(8);
+                boxTurno.setStyle("-fx-padding: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 10; -fx-background-radius: 10;");
+
+                String areaNome = (t.getAreaServizio() != null) ? t.getAreaServizio().getNome() : "Turno";
+                String catNome = (t.getAreaServizio() != null) ? formattaCategoria(t.getAreaServizio().getCategoria()) : "";
+                Label lTitoloTurno = new Label(areaNome + " (" + catNome + ") · " + t.getOraInizio() + "–" + t.getOraFine());
+                lTitoloTurno.setStyle("-fx-font-weight: bold; -fx-font-size: 13.5px; -fx-text-fill: #0F172A;");
+                lTitoloTurno.setWrapText(true);
+
+                String infoMezzo = (t.getMezzo() != null)
+                        ? "Mezzo: " + t.getMezzo().getModello() + " [" + t.getMezzo().getTarga() + "] · Stato: " + t.getMezzo().getStato()
+                        : "Attività di sede (nessun mezzo richiesto)";
+                Label lMezzo = new Label(infoMezzo);
+                lMezzo.setStyle("-fx-text-fill: #475569; -fx-font-size: 12px;");
+                lMezzo.setWrapText(true);
+
+                boxTurno.getChildren().addAll(lTitoloTurno, lMezzo);
+
+                if (t.getPosizioni() != null) {
+                    for (PosizioneTurno p : t.getPosizioni()) {
+                        String assegnato = p.isLibera()
+                                ? "Posto libero"
+                                : p.getUtenteAssegnato().getNome() + " " + p.getUtenteAssegnato().getCognome();
+                        String descReq = (p.getDescrizioneAttivita() != null && !p.getDescrizioneAttivita().isBlank())
+                                ? p.getDescrizioneAttivita()
+                                : (p.isObbligatoria() ? "Posizione obbligatoria" : "Posizione facoltativa");
+                        boxTurno.getChildren().add(creaRigaPosizioneReale(t, p, descReq, assegnato));
+                    }
+                }
+                cardDettaglio.getChildren().add(boxTurno);
+            }
+        }
+
         contenuto.getChildren().addAll(cardCal, cardDettaglio);
-        box.getChildren().addAll(header, filtriAree, contenuto);
+        box.getChildren().addAll(header, filtriCategorie, filtriAree, contenuto);
 
         ScrollPane scroll = new ScrollPane(box);
         scroll.setFitToWidth(true);
         scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
         cambiaVista(scroll);
+    }
+
+    private LivelloCopertura calcolaCoperturaGiorno(List<Turno> turni) {
+        if (turni == null || turni.isEmpty()) {
+            return null;
+        }
+        int verdi = 0;
+        int rossi = 0;
+        for (Turno t : turni) {
+            LivelloCopertura cov = t.calcolaCopertura();
+            if (cov == LivelloCopertura.VERDE) verdi++;
+            else if (cov == LivelloCopertura.ROSSO) rossi++;
+        }
+        if (verdi == turni.size()) return LivelloCopertura.VERDE;
+        if (rossi == turni.size()) return LivelloCopertura.ROSSO;
+        return LivelloCopertura.GIALLO;
+    }
+
+    private HBox creaRigaPosizioneReale(Turno turno, PosizioneTurno pos, String requisito, String assegnato) {
+        HBox row = new HBox(10);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setStyle("-fx-background-color: #F8FAFC; -fx-background-radius: 10; -fx-padding: 10 12;");
+
+        VBox info = new VBox(2);
+        Label lR = new Label(pos.getNomeRuolo());
+        lR.setStyle("-fx-font-weight: bold; -fx-text-fill: #0F172A;");
+        Label lReq = new Label(requisito);
+        lReq.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748B;");
+        lReq.setWrapText(true);
+        info.getChildren().addAll(lR, lReq);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        if (pos.isLibera()) {
+            Button btnIscriviti = new Button("Iscriviti");
+            btnIscriviti.setMinWidth(Region.USE_PREF_SIZE);
+            btnIscriviti.getStyleClass().add("btn-primary");
+            btnIscriviti.setOnAction(e -> eseguiIscrizioneAsincrona(turno, pos, btnIscriviti));
+            row.getChildren().addAll(info, spacer, creaBadge("Posto libero", "badge-yellow"), btnIscriviti);
+        } else {
+            row.getChildren().addAll(info, spacer, creaBadge("✓ " + assegnato, "badge-green"));
+        }
+        return row;
+    }
+
+    private void eseguiIscrizioneAsincrona(Turno turno, PosizioneTurno pos, Button btn) {
+        btn.setDisable(true);
+        btn.setText("Verifica...");
+
+        Task<EsitoValidazione> task = new Task<>() {
+            @Override
+            protected EsitoValidazione call() {
+                logger.info("Iscrizione eseguita su thread background: {}", Thread.currentThread().getName());
+                return turnoService.iscriviVolontario(utenteCorrente, turno, pos);
+            }
+        };
+
+        task.setOnSucceeded(e -> {
+            EsitoValidazione esito = task.getValue();
+            if (esito.isValido()) {
+                Alert ok = new Alert(Alert.AlertType.INFORMATION);
+                ok.setTitle("Iscrizione confermata");
+                ok.setHeaderText(null);
+                ok.setContentText("Ti sei iscritto con successo alla posizione " + pos.getNomeRuolo() + ".");
+                ok.showAndWait();
+                mostraCalendario();
+            } else {
+                btn.setDisable(false);
+                btn.setText("Iscriviti");
+                String areaNome = (turno.getAreaServizio() != null) ? turno.getAreaServizio().getNome() : "Turno";
+                mostraErroreRequisiti(
+                        pos.getNomeRuolo(),
+                        areaNome + " · " + turno.getData() + " (" + turno.getOraInizio() + "–" + turno.getOraFine() + ")",
+                        List.of(esito.getMessaggio())
+                );
+            }
+        });
+
+        task.setOnFailed(e -> {
+            btn.setDisable(false);
+            btn.setText("Iscriviti");
+            logger.error("Errore durante iscrizione su thread separato", task.getException());
+            mostraErroreGenerico("Errore tecnico durante il salvataggio dell'iscrizione.");
+            mostraCalendario();
+        });
+
+        avviaTaskInBackground(task);
     }
 
     @FXML
@@ -365,7 +594,6 @@ public class MainController {
     @FXML
     private void mostraProfilo() {
         attivaBottone(btnProfilo);
-
         String nomeCompleto = (utenteCorrente != null)
                 ? utenteCorrente.getNome() + " " + utenteCorrente.getCognome()
                 : "Anna Rossi";
@@ -377,11 +605,8 @@ public class MainController {
                 : "AR";
 
         VBox box = new VBox(18);
-
-        // Layout a 2 colonne come nell'anteprima (Card profilo a sinistra + Contenuto a tab a destra)
         HBox layout = new HBox(18);
 
-        // --- COLONNA SINISTRA: Card Avatar ---
         VBox cardAvatar = new VBox(10);
         cardAvatar.getStyleClass().add("card");
         cardAvatar.setAlignment(Pos.CENTER);
@@ -401,22 +626,19 @@ public class MainController {
         lblSede.setStyle("-fx-text-fill: #64748B;");
         Label lblMatricola = new Label("Matricola 1042");
         lblMatricola.setStyle("-fx-text-fill: #94A3B8; -fx-font-size: 12px;");
-
         Button btnModifica = new Button("Modifica dati");
         btnModifica.getStyleClass().add("btn-secondary");
         btnModifica.setMaxWidth(Double.MAX_VALUE);
-
         cardAvatar.getChildren().addAll(avatar, lblNome, lblSede, lblMatricola, btnModifica);
 
-        // --- COLONNA DESTRA: Tab + Tabelle ---
         VBox colonnaDestra = new VBox(16);
         HBox.setHgrow(colonnaDestra, Priority.ALWAYS);
 
-        // Barra Tab (GUI.7 / GUI.8)
-        HBox tabBar = new HBox(8);
+        FlowPane tabBar = new FlowPane(8, 8);
         String[] tabs = {"Anagrafica", "Qualifiche", "Patenti e scadenze", "Corsi frequentati"};
         for (String tab : tabs) {
             Button b = new Button(tab);
+            b.setMinWidth(Region.USE_PREF_SIZE);
             b.getStyleClass().add(tab.equals(tabProfiloSelezionato) ? "btn-primary" : "btn-secondary");
             b.setOnAction(e -> {
                 tabProfiloSelezionato = tab;
@@ -446,7 +668,7 @@ public class MainController {
                 cardContenuto.getChildren().addAll(
                         t,
                         creaRigaQualifica("Patente di servizio", "Scaduta il 12/09/2026", "✖ Scaduta", "badge-red"),
-                        creaRigaQualifica("BLSD (uso del defibrillatore)", "Scade il 20/12/2026", "⚠ In scadenza", "badge-yellow"),
+                        creaRigaQualifica("BLSD (uso del defibrillatore)", "Scade il 01/05/2027", "✓ Valida", "badge-green"),
                         creaRigaQualifica("Idoneità sanitaria", "Scade il 09/2027", "✓ Valida", "badge-green")
                 );
             }
@@ -456,7 +678,7 @@ public class MainController {
                 cardContenuto.getChildren().addAll(
                         t,
                         creaRigaQualifica("Corso Base Volontari CRI", "Completato nel 2024", "✓ Superato", "badge-green"),
-                        creaRigaQualifica("Corso BLSD e Defibrillatore", "Completato il 20/12/2024", "✓ Superato", "badge-green"),
+                        creaRigaQualifica("Corso BLSD e Defibrillatore", "Completato il 01/05/2025", "✓ Superato", "badge-green"),
                         creaRigaQualifica("Operatore Sociale", "Completato il 05/10/2025", "✓ Superato", "badge-green")
                 );
             }
@@ -465,10 +687,9 @@ public class MainController {
                 t.getStyleClass().add("section-title");
                 cardContenuto.getChildren().addAll(
                         t,
-                        creaRigaQualifica("Soccorritore base", "Rilasciata il 12/03/2024 · Scade il 12/03/2027", "✓ Valida", "badge-green"),
-                        creaRigaQualifica("BLSD (uso del defibrillatore)", "Rilasciata il 20/12/2024 · Scade il 20/12/2026", "⚠ In scadenza", "badge-yellow"),
-                        creaRigaQualifica("Operatore sociale", "Rilasciata il 05/10/2025 · Nessuna scadenza", "✓ Valida", "badge-green"),
-                        creaRigaQualifica("Patente di servizio", "Scaduta il 12/09/2026", "✖ Scaduta", "badge-red")
+                        creaRigaQualifica("Corso Base CRI", "Rilasciata il 10/01/2024 · Permanente", "✓ Valida", "badge-green"),
+                        creaRigaQualifica("BLSD (uso del defibrillatore)", "Rilasciata il 01/05/2025 · Scade il 01/05/2027", "✓ Valida", "badge-green"),
+                        creaRigaQualifica("Patente di servizio (Emergenza)", "Scaduta il 12/09/2026", "✖ Scaduta", "badge-red")
                 );
             }
         }
@@ -512,16 +733,10 @@ public class MainController {
 
     @FXML
     private void eseguiLogout() {
-        System.out.println("Logout eseguito.");
+        authService.logout();
+        logger.info("Sessione utente chiusa dall'interfaccia.");
     }
 
-    /**
-     * Mostra la finestra di blocco iscrizione indicando i requisiti mancanti o scaduti (FUN.12, GUI.6).
-     *
-     * @param nomePosizione  ruolo richiesto nel turno (es. "Autista")
-     * @param dettaglioTurno data e fascia oraria del turno
-     * @param errori         elenco dei motivi di blocco restituiti da TurnoService
-     */
     public void mostraErroreRequisiti(String nomePosizione, String dettaglioTurno, List<String> errori) {
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("Iscrizione non consentita");
@@ -560,13 +775,6 @@ public class MainController {
         }
     }
 
-    /**
-     * Chiede conferma all'utente prima di un'azione di annullamento (iscrizione o turno - GUI.13).
-     *
-     * @param titolo    titolo della finestra
-     * @param messaggio descrizione dell'azione da confermare
-     * @return true se l'utente conferma, false altrimenti
-     */
     public boolean chiediConfermaAnnullamento(String titolo, String messaggio) {
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
         alert.setTitle(titolo);
@@ -576,9 +784,31 @@ public class MainController {
         return esito.isPresent() && esito.get() == ButtonType.OK;
     }
 
-    // --- HELPER GRAFICI ---
+    private void avviaTaskInBackground(Task<?> task) {
+        Thread worker = new Thread(task, "SmartRescue-DB-Worker");
+        worker.setDaemon(true);
+        worker.start();
+    }
 
-    private HBox creaRigaTurnoHome(String giornoSett, String numero, String titolo, String dettaglio, String stato, String badgeClass) {
+    private VBox creaIndicatoreCaricamento(String messaggio) {
+        VBox box = new VBox(10);
+        box.setAlignment(Pos.CENTER);
+        box.getStyleClass().add("card");
+        Label lbl = new Label("⏳ " + messaggio);
+        lbl.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #0284C7;");
+        box.getChildren().add(lbl);
+        return box;
+    }
+
+    private void mostraErroreGenerico(String testo) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle("Errore di sistema");
+        alert.setHeaderText(null);
+        alert.setContentText(testo);
+        alert.showAndWait();
+    }
+
+    private HBox creaRigaTurnoHome(String giornoSett, String numero, String titolo, String dettaglio, String stato, String badgeClass, Turno turno) {
         HBox row = new HBox(12);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setStyle("-fx-background-color: #F8FAFC; -fx-background-radius: 10; -fx-padding: 10 12;");
@@ -604,14 +834,17 @@ public class MainController {
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         Label badge = creaBadge(stato, badgeClass);
-        Button btnAnnulla = new Button("Annulla");
-        btnAnnulla.getStyleClass().add("btn-secondary");
-        btnAnnulla.setOnAction(e -> chiediConfermaAnnullamento(
-                "Annulla iscrizione",
-                "Sei sicuro di voler annullare la tua iscrizione al turno " + titolo + "?"
-        ));
+        Button btnApri = new Button("Dettagli");
+        btnApri.setMinWidth(Region.USE_PREF_SIZE);
+        btnApri.getStyleClass().add("btn-secondary");
+        btnApri.setOnAction(e -> {
+            giornoSelezionato = turno.getData().getDayOfMonth();
+            areaSelezionata = (turno.getAreaServizio() != null) ? turno.getAreaServizio().getNome() : "Tutte";
+            categoriaSelezionata = (turno.getAreaServizio() != null) ? turno.getAreaServizio().getCategoria() : null;
+            mostraCalendario();
+        });
 
-        row.getChildren().addAll(dataBox, info, spacer, badge, btnAnnulla);
+        row.getChildren().addAll(dataBox, info, spacer, badge, btnApri);
         return row;
     }
 
@@ -627,72 +860,25 @@ public class MainController {
         return item;
     }
 
-    private Button creaBottoneArea(String nome, String categoria) {
-        Button b = new Button(nome + "\n" + categoria);
-        b.getStyleClass().add("btn-secondary");
-        b.setStyle("-fx-alignment: CENTER_LEFT; -fx-padding: 8 14;");
-        b.setOnAction(e -> {
-            areaSelezionata = nome;
-            mostraCalendario();
-        });
-        return b;
-    }
-
-    private HBox creaRigaPosizione(String ruolo, String requisito, String assegnato, boolean libera) {
-        HBox row = new HBox(12);
-        row.setAlignment(Pos.CENTER_LEFT);
-        row.setStyle("-fx-background-color: #F8FAFC; -fx-background-radius: 10; -fx-padding: 10 14;");
-
-        VBox info = new VBox(2);
-        Label lR = new Label(ruolo);
-        lR.setStyle("-fx-font-weight: bold; -fx-text-fill: #0F172A;");
-        Label lReq = new Label(requisito);
-        lReq.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748B;");
-        info.getChildren().addAll(lR, lReq);
-
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
-        if (libera) {
-            Button btnIscriviti = new Button("Iscriviti");
-            btnIscriviti.getStyleClass().add("btn-primary");
-            btnIscriviti.setOnAction(e -> {
-                if ("Autista".equals(ruolo)) {
-                    mostraErroreRequisiti(
-                            "Autista",
-                            areaSelezionata + " · Giorno " + giornoSelezionato,
-                            List.of("Patente di servizio mancante o scaduta il 12/09/2026")
-                    );
-                }
-            });
-            row.getChildren().addAll(info, spacer, creaBadge("Posto libero", "badge-yellow"), btnIscriviti);
-        } else {
-            row.getChildren().addAll(info, spacer, creaBadge("✓ " + assegnato, "badge-green"));
-        }
-        return row;
-    }
-
     private HBox creaRigaQualifica(String nome, String scadenza, String stato, String badgeClass) {
         HBox row = new HBox(12);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setStyle("-fx-background-color: #F8FAFC; -fx-background-radius: 10; -fx-padding: 10 14;");
-
         VBox info = new VBox(2);
         Label lN = new Label(nome);
         lN.setStyle("-fx-font-weight: bold; -fx-text-fill: #0F172A;");
         Label lS = new Label(scadenza);
         lS.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748B;");
         info.getChildren().addAll(lN, lS);
-
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-
         row.getChildren().addAll(info, spacer, creaBadge(stato, badgeClass));
         return row;
     }
 
     private Label creaBadge(String testo, String styleClass) {
         Label l = new Label(testo);
+        l.setMinWidth(Region.USE_PREF_SIZE);
         l.getStyleClass().add(styleClass);
         return l;
     }
@@ -731,13 +917,22 @@ public class MainController {
     }
 
     private String formattaRuolo(RuoloUtente ruolo) {
-        if (ruolo == null) {
-            return "";
-        }
+        if (ruolo == null) return "";
         return switch (ruolo) {
             case VOLONTARIO -> "Volontario";
             case CAPOTURNO -> "Capoturno";
             case AMMINISTRATORE -> "Amministratore";
+        };
+    }
+
+    private String formattaCategoria(CategoriaServizio cat) {
+        if (cat == null) return "";
+        return switch (cat) {
+            case EMERGENZA -> "🚑 Emergenza";
+            case EVENTI_AMBULATORI -> "🏥 Eventi e Ambulatori";
+            case SOCIALE -> "🤝 Sociale";
+            case LOGISTICA_CENTRALINO -> "📦 Logistica & Centralino";
+            case MENSE -> "🍽️ Mense";
         };
     }
 }

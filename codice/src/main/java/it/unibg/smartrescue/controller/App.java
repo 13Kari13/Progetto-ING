@@ -28,11 +28,20 @@ public class App extends Application {
         // Recupera il controller e simula un utente loggato per il test
         MainController controller = loader.getController();
 
-        Utente utenteDiTest = new Utente(
-                "Anna", "Rossi", "anna@cri.it", "hash", "3331234567",
-                RuoloUtente.VOLONTARIO, // <-- Prova a cambiare con CAPOTURNO o AMMINISTRATORE
-                true
-        );
+     // Assicura che il database sia popolato con utenti, turni e requisiti reali
+        it.unibg.smartrescue.database.DemoDataSeeder.inizializzaDatiDemoSeVuoto();
+        it.unibg.smartrescue.dao.UtenteDAO utenteDAO = new it.unibg.smartrescue.dao.UtenteDAOImpl();
+        it.unibg.smartrescue.dao.QualificaDAO qualificaDAO = new it.unibg.smartrescue.dao.QualificaDAOImpl();
+
+        Utente utenteDiTest = utenteDAO.trovaPerEmail("anna@cri.it");
+        if (utenteDiTest == null) {
+            utenteDiTest = new Utente("Anna", "Rossi", "anna@cri.it", "hash", "3331234567", RuoloUtente.VOLONTARIO, true);
+            utenteDAO.salva(utenteDiTest);
+        }
+        // Carica le qualifiche vere di Anna (con PAT_CRI_EM scaduta!)
+        utenteDiTest.setQualifiche(qualificaDAO.trovaQualifichePerUtente(utenteDiTest.getIdUtente()));
+
+        controller.impostaUtente(utenteDiTest);
         controller.impostaUtente(utenteDiTest);
 
         Scene scene = new Scene(root);
