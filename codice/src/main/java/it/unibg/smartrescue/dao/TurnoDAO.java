@@ -22,5 +22,13 @@ public interface TurnoDAO {
 	 */
 	List<Turno> findByVolontario(int idVolontario);
 	
-	
+	/**
+     * Recupera tutti i turni di un intero mese con relative posizioni, area e mezzo (per calendario a semafori #95).
+     */
+	/**
+	 * Recupera tutti i turni di un intero mese con relative posizioni, area e mezzo (per calendario a semafori #95).
+	 */
+	default List<Turno> findByMeseConDettagli(YearMonth mese) {
+	    return List.of();
+	}
 }
