@@ -9,7 +9,7 @@ Questo documento specifica i requisiti di Smart Rescue System, l'applicazione pe
 | Titolo | Smart Rescue System – Documento dei requisiti |
 | Autori | Derouich Sukaina, Frimane Karima, Laklaa Marwa |
 | Data | 18 novembre 2026 |
-| Versione | 1.0 |
+| Versione | 1.1 |
 
 ### **1.1 Scopo e destinatari**
 
@@ -37,7 +37,7 @@ Smart Rescue System coordina le attività di una sede CRI in un'unica applicazio
 | Capoturno | Referente di servizio: supervisiona la squadra, conferma i turni e gestisce le assenze. Ha tutte le funzioni del Volontario. |
 | Amministratore | Amministratore di Comitato: pianifica i turni, gestisce volontari, aree e mezzi, monitora la flotta. |
 | Area di servizio | Attività della sede in cui si svolgono i turni (es. H12, Mensa), raggruppata in una categoria. |
-| Categoria | Raggruppamento delle aree: Emergenza e trasporto, Sanitaria, Sociale, Eventi. |
+| Categoria | Raggruppamento delle aree di servizio: Emergenza, Eventi e Ambulatori, Sociale, Logistica e Centralino, Mense. |
 | Turno | Servizio con data, orario e area, composto da posizioni da coprire. |
 | Posizione | Ruolo da ricoprire in un turno (es. capo equipaggio, autista, soccorritore), con i requisiti richiesti. |
 | Equipaggio | Insieme dei volontari assegnati alle posizioni di un turno. |
@@ -59,7 +59,7 @@ Smart Rescue System coordina le attività di una sede CRI in un'unica applicazio
 
 ### **1.5 Convenzioni**
 
-* Ogni requisito ha un identificativo (**FUN.n**, **GUI.n**, **NFR.n, DOM.n**) e la forma «Il sistema deve…».  
+* Ogni requisito ha un identificativo (**FUN.n**, **GUI.n**, **NFR.n**, **DOM.n**) e la forma «Il sistema deve…» («potrà…» per i requisiti Could). 
 * La priorità è indicata con MoSCoW (M, S, C, W) come nel Project Plan.  
 * Se un requisito viene eliminato, i numeri successivi non vengono riassegnati, per non rompere i riferimenti incrociati (Project Plan, sez. 4.2).  
 * I casi d'uso sono indicati con **UC-n** e collegati ai requisiti nella sezione 9\.
@@ -91,7 +91,7 @@ I requisiti nascono dall'analisi di Turnapp, la piattaforma con cui la CRI gesti
 
 ### **2.4 Limiti del metodo**
 
-Non ci sono interviste a utenti terzi né collaudo sul campo. I nomi esatti delle posizioni dell'equipaggio e le dotazioni di bordo (ad esempio la presenza del defibrillatore) vanno ancora verificati su Turnapp e con la sede; fino ad allora sono indicati come esempi.
+Non ci sono interviste a utenti terzi né collaudo sul campo. I nomi esatti delle posizioni dell'equipaggio e delle qualifiche richieste sono stati rilevati su Turnapp e documentati in `Qualifiche e regole turni.md` (WP4); eventuali dotazioni di bordo aggiuntive vanno confermate con la sede.
 
 ## **3\. Descrizione generale**
 
@@ -131,7 +131,7 @@ Smart Rescue System è un'applicazione desktop a sé stante, con database locale
 
 Il sistema offre 32 casi d'uso per i tre ruoli. Il diagramma UML (StarUML, file documenti/UML/Diagramma dei casi d'uso nel repository) mostra attori, include ed extend; qui sotto sono elencati tutti i casi e descritti nel dettaglio quelli con logica propria.
 
-![[UserCase_Diagram_v4_pdf.pdf]]
+![Diagramma dei casi d'uso](UML/Diagramma_Casi_Uso.png)
 ### **4.1 Elenco dei casi d'uso**
 
 | ID | Caso d'uso | Attore | Relazioni | Pr. |
@@ -387,6 +387,7 @@ Il sistema ha 36 requisiti funzionali: 20 Must, 15 Should e 1 Could. Ogni requis
 | :---- | :---- | :---- | :---- |
 | FUN.6 | Il sistema deve mostrare le aree di servizio raggruppate nelle categorie Emergenza e trasporto, Sanitaria, Sociale ed Eventi. | Turnapp mescola attività molto diverse in un unico elenco. | M |
 | FUN.7 | Il sistema deve mostrare, per l'area scelta, il calendario dei turni con selezione del giorno. | Il volontario trova i turni dell'area che gli interessa. | M |
+| FUN.6 | Il sistema deve mostrare le aree di servizio raggruppate nelle categorie Emergenza, Eventi e Ambulatori, Sociale, Logistica e Centralino, Mense. | Turnapp mescola attività molto diverse in un unico elenco. | M |
 | FUN.8 | Il sistema deve indicare per ogni giorno del calendario la copertura dei turni con tre livelli visivi: verde (coperto), giallo (parzialmente coperto), rosso (scoperto). Le soglie esatte sono definite in fase di progettazione. | Si vede a colpo d'occhio dove servono volontari. | S |
 | FUN.9 | Il sistema deve mostrare il dettaglio di un turno: area, data, orario, posizioni con i requisiti richiesti e i volontari assegnati, mezzo (se previsto) e stato. | In Turnapp i ruoli sono visibili in ogni turno; si aggiungono mezzo e stato. | M |
 
@@ -417,8 +418,6 @@ Il sistema ha 36 requisiti funzionali: 20 Must, 15 Should e 1 Could. Ogni requis
 | FUN.25 | Il sistema deve permettere al Capoturno di assegnare a una posizione scoperta uno dei sostituti proposti. | La scelta finale resta al Capoturno. | S |
 | FUN.26 | Il sistema deve notificare gli utenti interessati in caso di assegnazione, conferma o annullamento di un turno. | Gli interessati non devono scoprire i cambiamenti da soli. | S |
 
-Nota: finché la gestione dei mezzi (FUN.30, FUN.31) non è realizzata, FUN.20 richiede solo l'equipaggio conforme.
-
 ### **5.5 Funzioni dell'Amministratore**
 
 | ID | Requisito | Rationale | Pr. |
@@ -446,7 +445,7 @@ Nota: finché la gestione dei mezzi (FUN.30, FUN.31) non è realizzata, FUN.20 r
 
 ## **6\. Requisiti dell'interfaccia utente**
 
-I requisiti dell'interfaccia descrivono cosa l'utente vede e può fare, senza fissare la tecnologia grafica. Come riferimento esiste una bozza grafica delle schermate con dati di esempio (Home, Calendario turni, Iscrizione non consentita, Profilo, Stato del turno, Gestione mezzi), che non è l'interfaccia definitiva.
+I requisiti dell'interfaccia descrivono cosa l'utente vede e può fare nell'applicazione JavaFX definita nella sezione 3.3 (Home, Calendario turni, Iscrizione non consentita, Profilo, Stato del turno, Gestione mezzi).
 
 | ID | Requisito | Rationale | Pr. |
 | :---- | :---- | :---- | :---- |
@@ -486,12 +485,12 @@ I requisiti dell'interfaccia descrivono cosa l'utente vede e può fare, senza fi
 | ID    | Regola                                                                                                                                                                                                                                              |
 | :---- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | DOM.1 | **Riposo minimo.** Tra la fine di un turno e l'inizio del successivo dello stesso volontario devono passare almeno 8 ore.                                                                                                                           |
-| DOM.2 | **Qualifiche e patenti.** Ogni posizione può richiedere una o più qualifiche (es. BLSD, soccorritore base) o patenti (es. patente di servizio). Una qualifica è valida se non scade prima della data del turno; se non ha scadenza è sempre valida. |
-| DOM.3 | **Aree e categorie.** Emergenza e trasporto: Bimbambulanza, H12, H24, Centralino. Sanitaria: Ambulatorio Galgario, Fastrack, Screening. Sociale: Mensa, Sportello sociale, Sabato Insieme, Distribuzione beni, Collette. Eventi: attività speciali. |
+| DOM.2 | **Qualifiche e patenti.** Ogni posizione può richiedere una o più qualifiche (es. BLSD, soccorritore base) o patenti (es. patente di servizio). Una qualifica è valida se la data di scadenza è posteriore alla data del turno; se non ha scadenza è sempre valida. |
+| DOM.3 | **Aree e categorie.** Emergenza: Servizio H12, Servizio H24. Eventi e Ambulatori: Bimbambulanza, Eventi, Ambulatorio Galgario, Fast Track Ambulatorio OdS, Screening Colesterolo e Glicemia Lazzaretto. Sociale: Sportello Sociale, Sportello Sociale Itinerante, Sabato Insieme, Distribuzione Beni, Collette. Logistica e Centralino: Centralino, Sistemazione Magazzino e Kit. Mense: Mensa Stazione, Mensa Patronato. |
 | DOM.4 | **Mezzo.** Il mezzo è richiesto solo per le aree di emergenza e trasporto che ne fanno uso (es. H12, H24); le altre categorie non richiedono un mezzo.                                                                                              |
 | DOM.5 | **Stati del turno.** Un turno è sempre in uno solo degli stati Incompleto, Confermato, Operativo, Concluso, Annullato (sezione 8).                                                                                                                  |
 | DOM.6 | **Farmaci.** In ambulanza i volontari non somministrano farmaci: il sistema non gestisce farmaci né le loro scadenze. L'unica dotazione sanitaria monitorata è quella dei parametri di bordo (FUN.34).                                              |
-| DOM.7 | **Soglie configurabili.** La soglia di annullamento ravvicinato (es. 48 ore), la soglia di «in scadenza» delle qualifiche e le soglie dei parametri di bordo (es. ossigeno) sono valori configurabili, non fissi nel codice.                        |
+| DOM.7 | **Soglie configurabili.** La soglia di riposo minimo (es. 8 ore), la soglia di annullamento ravvicinato (es. 48 ore), la soglia di «in scadenza» delle qualifiche (es. 30 giorni) e le soglie dei parametri di bordo (es. ossigeno 50.0) sono valori configurabili nella tabella `configurazione`, non fissi nel codice. |
 ### 7.3 Attributi di qualità del software
 
 Le scelte progettuali e i requisiti non funzionali (sezione 7.1) sono stati guidati dai seguenti attributi di qualità, contestualizzati all'operatività della sede CRI:
@@ -503,13 +502,13 @@ Le scelte progettuali e i requisiti non funzionali (sezione 7.1) sono stati guid
 | **Usabilità e Accessibilità**                  | I volontari hanno età ed esperienze informatiche eterogenee: l'interfaccia deve essere in italiano, immediata (massimo due passaggi per raggiungere ogni funzione), esplicita nelle cause di errore e non basata esclusivamente sul colore (affiancando testo o simboli agli indicatori semaforici). | GUI.2, GUI.6, GUI.9, GUI.14         |
 | **Manutenibilità e Testabilità**               | L'adozione dell'architettura a tre livelli (MVC + DAO) e l'esternalizzazione delle soglie configurabili consentono di aggiornare le regole della sede (es. ore di riposo o preavviso) e di testare la logica di dominio in isolamento con JUnit senza dipendere dalla GUI.                           | NFR.5, NFR.6, DOM.7                 |
 | **Portabilità**                                | Poiché volontari, amministratori e docenti utilizzano sistemi operativi differenti, l'applicazione basata su Java 21, JavaFX e SQLite embedded deve funzionare senza installazioni complesse su Windows, Linux e macOS.                                                                              | NFR.1                               |
-| **Sicurezza e Tracciabilità **                 | Le credenziali dei volontari devono essere protette (niente password in chiaro) e le operazioni critiche (iscrizioni, cancellazioni, cambi stato mezzi) devono essere tracciate tramite Log4j per ricostruire eventuali anomalie organizzative.                                                      | NFR.7, NFR.8                        |
+| **Sicurezza e Tracciabilità** | Le credenziali dei volontari devono essere protette (niente password in chiaro) e le operazioni critiche (iscrizioni, cancellazioni, cambi stato mezzi) devono essere tracciate tramite Log4j per ricostruire eventuali anomalie organizzative. | NFR.7, NFR.8 |
 
 ## **8\. Ciclo di vita del turno**
 
 Un turno è sempre in uno dei cinque stati del Project Plan e passa a Confermato solo se l'equipaggio è conforme e, quando previsto, il mezzo è disponibile.
 
-![[diagramma_stati_turno.jpg]]
+![Diagramma degli stati del turno](UML/diagramma_stati_turno.jpg)
 
 stati del turno · 5 stati, 6 transizioni
 
@@ -583,8 +582,6 @@ Ogni requisito funzionale è coperto da almeno un caso d'uso, tranne FUN.36 (opz
 
 ### **9.3 Punti da confermare**
 
-* **Nomi delle posizioni** dell'equipaggio (es. capo equipaggio, autista, soccorritore): da verificare su Turnapp.  
-* **Dotazioni di bordo** (es. presenza del defibrillatore): da verificare con la sede.  
-* **Soglie:** annullamento ravvicinato (48 ore), «in scadenza», ossigeno sotto soglia, livelli verde/giallo/rosso del calendario.  
-* **Stati del turno:** cosa succede a un turno Incompleto all'ora di inizio; se un turno Operativo può essere annullato.  
-* **Corsi frequentati** nel profilo (GUI.8): da decidere se includerli.
+* **Dotazioni di bordo** (es. presenza e soglie del defibrillatore): da confermare con la sede.
+* **Stati del turno:** cosa succede a un turno Incompleto all'ora di inizio; se un turno Operativo può essere annullato.
+* **Stato `IN_SERVIZIO` del mezzo:** presente nell'enum Java `StatoMezzo`, da confermare se inserirlo anche nel vincolo `CHECK` di `schema.sql` o mantenere solo i tre stati di FUN.30.
