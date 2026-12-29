@@ -1,161 +1,182 @@
-/* =========================================
-   SMART RESCUE SYSTEM - Foglio di stile UI
-   ========================================= */
-
+/* Sfondo generale chiarissimo con un velo di rosa/rosso */
 .root {
-    -fx-font-family: "Segoe UI", "Inter", system-ui, sans-serif;
-    -fx-background-color: #F4F6F9;
-    -fx-font-size: 13px;
-    -fx-text-fill: #0F172A;
+    -fx-background-color: #FFF5F5;
+    -fx-font-family: "Segoe UI", system-ui, sans-serif;
 }
 
-/* Rimuove il bordo/sfondo grigio vecchio di JavaFX */
-.button {
-    -fx-background-insets: 0;
-    -fx-border-insets: 0;
+/* ScrollPane pulito e scrollbar sottili/arrotondate */
+.scroll-pane {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+}
+.scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
+.scroll-bar:vertical,
+.scroll-bar:horizontal {
+    -fx-background-color: transparent;
+    -fx-pref-width: 8;
+    -fx-pref-height: 8;
+}
+.scroll-bar .thumb {
+    -fx-background-color: #FECACA;
+    -fx-background-radius: 99;
+}
+.scroll-bar .thumb:hover {
+    -fx-background-color: #FCA5A5;
+}
+.scroll-bar .increment-button,
+.scroll-bar .decrement-button {
+    -fx-padding: 0;
+    -fx-pref-height: 0;
+    -fx-pref-width: 0;
 }
 
-/* --- SIDEBAR SINISTRA --- */
-.sidebar {
+/* Card e contenitori bianchi puliti con più respiro e ombra morbida */
+.card {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 16;
+    -fx-padding: 20 22;
+    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.05), 14, 0, 0, 4);
+    -fx-border-color: #FEE2E2;
+    -fx-border-radius: 16;
+    -fx-border-width: 1;
+}
+
+/* Titoli */
+.page-title {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #7F1D1D;
+}
+
+.section-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #991B1B;
+}
+
+/* Campi di input (Login e Dialog) con focus rosso chiaro */
+.text-field, .password-field, .combo-box {
     -fx-background-color: #FFFFFF;
     -fx-border-color: #E2E8F0;
-    -fx-border-width: 0 1 0 0;
-    -fx-padding: 22 14 20 14;
-    -fx-pref-width: 240px;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 9 12;
+}
+.text-field:focused, .password-field:focused, .combo-box:focused {
+    -fx-border-color: #EF4444;
+    -fx-border-width: 1.5;
+    -fx-effect: dropshadow(gaussian, rgba(239, 68, 68, 0.15), 6, 0, 0, 0);
 }
 
-.brand-title {
-    -fx-font-size: 17px;
+/* Bottone principale (rosso chiaro, non troppo scuro) */
+.btn-primary {
+    -fx-background-color: #EF4444;
+    -fx-text-fill: #FFFFFF;
     -fx-font-weight: bold;
-    -fx-text-fill: #0F172A;
+    -fx-font-size: 13px;
+    -fx-background-radius: 10;
+    -fx-padding: 8 15;
+    -fx-cursor: hand;
+}
+.btn-primary:hover {
+    -fx-background-color: #DC2626;
+}
+.btn-primary:disabled {
+    -fx-opacity: 0.6;
 }
 
+/* Bottone secondario (bianco con bordo rosato) */
+.btn-secondary {
+    -fx-background-color: #FFFFFF;
+    -fx-text-fill: #B91C1C;
+    -fx-font-size: 13px;
+    -fx-border-color: #FECACA;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 8 14;
+    -fx-cursor: hand;
+}
+.btn-secondary:hover {
+    -fx-background-color: #FEF2F2;
+}
+.btn-secondary:disabled {
+    -fx-opacity: 0.55;
+}
+
+/* Bottoni di navigazione nella sidebar */
 .nav-button {
     -fx-background-color: transparent;
     -fx-text-fill: #475569;
     -fx-font-size: 13.5px;
     -fx-alignment: CENTER_LEFT;
-    -fx-padding: 10 14 10 14;
-    -fx-background-radius: 8;
-    -fx-border-radius: 8;
+    -fx-padding: 10 14;
+    -fx-background-radius: 10;
     -fx-cursor: hand;
 }
-
 .nav-button:hover {
-    -fx-background-color: #F1F5F9;
-    -fx-text-fill: #0F172A;
-}
-
-.nav-button-active {
-    -fx-background-color: #E0F2FE;
-    -fx-text-fill: #0284C7;
-    -fx-font-weight: bold;
-}
-
-.nav-button-active:hover {
-    -fx-background-color: #BAE6FD;
-    -fx-text-fill: #0369A1;
-}
-
-/* --- TITOLI E TESTI --- */
-.page-title {
-    -fx-font-size: 24px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #0F172A;
-}
-
-.section-title {
-    -fx-font-size: 15.5px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #1E293B;
-}
-
-/* --- CARD BIANCHE --- */
-.card {
-    -fx-background-color: #FFFFFF;
-    -fx-background-radius: 12;
-    -fx-border-color: #E2E8F0;
-    -fx-border-radius: 12;
-    -fx-border-width: 1;
-    -fx-padding: 20;
-    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.05), 12, 0, 0, 3);
-}
-
-/* --- BANNER DI AVVISO E ERRORE (GUI.3 / GUI.6) --- */
-.alert-warning {
-    -fx-background-color: #FEF3C7;
-    -fx-border-color: #F59E0B;
-    -fx-border-width: 1;
-    -fx-border-radius: 10;
-    -fx-background-radius: 10;
-    -fx-padding: 12 16 12 16;
-    -fx-text-fill: #92400E;
-}
-
-.alert-error {
-    -fx-background-color: #FEE2E2;
-    -fx-border-color: #EF4444;
-    -fx-border-width: 1;
-    -fx-border-radius: 10;
-    -fx-background-radius: 10;
-    -fx-padding: 12 16 12 16;
+    -fx-background-color: #FFF1F2;
     -fx-text-fill: #991B1B;
 }
 
-/* --- BADGE / SEMAFORI (GUI.9) --- */
+/* Voce attiva nella sidebar con accento laterale sinistro */
+.nav-button-active {
+    -fx-background-color: #FEE2E2;
+    -fx-text-fill: #B91C1C;
+    -fx-font-weight: bold;
+    -fx-background-radius: 10;
+    -fx-border-color: #EF4444;
+    -fx-border-width: 0 0 0 3;
+    -fx-border-radius: 10;
+}
+
+/* Badge semafori (GUI.9) ben distinguibili dallo sfondo */
 .badge-green {
     -fx-background-color: #DCFCE7;
     -fx-text-fill: #166534;
-    -fx-padding: 4 10 4 10;
-    -fx-background-radius: 99;
     -fx-font-weight: bold;
-    -fx-font-size: 11px;
+    -fx-padding: 4 10;
+    -fx-background-radius: 99;
 }
 
 .badge-yellow {
     -fx-background-color: #FEF3C7;
     -fx-text-fill: #92400E;
-    -fx-padding: 4 10 4 10;
-    -fx-background-radius: 99;
     -fx-font-weight: bold;
-    -fx-font-size: 11px;
+    -fx-padding: 4 10;
+    -fx-background-radius: 99;
 }
 
 .badge-red {
     -fx-background-color: #FEE2E2;
     -fx-text-fill: #991B1B;
-    -fx-padding: 4 10 4 10;
+    -fx-font-weight: bold;
+    -fx-padding: 4 10;
     -fx-background-radius: 99;
-    -fx-font-weight: bold;
-    -fx-font-size: 11px;
-}
-
-/* --- BOTTONI --- */
-.btn-primary {
-    -fx-background-color: #0284C7;
-    -fx-text-fill: #FFFFFF;
-    -fx-font-weight: bold;
-    -fx-background-radius: 8;
-    -fx-padding: 8 16 8 16;
-    -fx-cursor: hand;
-}
-
-.btn-primary:hover {
-    -fx-background-color: #0369A1;
-}
-
-.btn-secondary {
-    -fx-background-color: #FFFFFF;
-    -fx-text-fill: #334155;
-    -fx-border-color: #CBD5E1;
+    -fx-border-color: #FCA5A5;
+    -fx-border-radius: 99;
     -fx-border-width: 1;
-    -fx-border-radius: 8;
-    -fx-background-radius: 8;
-    -fx-padding: 7 14 7 14;
-    -fx-cursor: hand;
 }
 
-.btn-secondary:hover {
-    -fx-background-color: #F8FAFC;
-    -fx-border-color: #94A3B8;
+/* Box di avviso e di errore */
+.alert-warning {
+    -fx-background-color: #FFFBEB;
+    -fx-border-color: #FDE68A;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 12 14;
+}
+
+.alert-error {
+    -fx-background-color: #FEF2F2;
+    -fx-border-color: #FCA5A5;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 12 14;
+}
+
+/* Indicatore di caricamento in linea col tema */
+.progress-indicator {
+    -fx-progress-color: #EF4444;
 }
