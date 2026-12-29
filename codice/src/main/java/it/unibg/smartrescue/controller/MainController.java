@@ -37,6 +37,34 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import it.unibg.smartrescue.dao.MezzoDAO;
+import it.unibg.smartrescue.dao.MezzoDAOImpl;
+import it.unibg.smartrescue.dao.QualificaDAO;
+import it.unibg.smartrescue.dao.QualificaDAOImpl;
+import it.unibg.smartrescue.dao.UtenteDAO;
+import it.unibg.smartrescue.dao.UtenteDAOImpl;
+import it.unibg.smartrescue.model.Dotazione;
+import it.unibg.smartrescue.model.Mezzo;
+import it.unibg.smartrescue.model.StatoDotazione;
+import it.unibg.smartrescue.model.StatoMezzo;
+import it.unibg.smartrescue.model.StatoTurno;
+import it.unibg.smartrescue.model.UtenteQualifica;
+import it.unibg.smartrescue.service.MezzoService;
+import it.unibg.smartrescue.service.SmartDispatchService;
+import it.unibg.smartrescue.dao.MezzoDAO;
+import it.unibg.smartrescue.dao.MezzoDAOImpl;
+import it.unibg.smartrescue.dao.QualificaDAO;
+import it.unibg.smartrescue.dao.QualificaDAOImpl;
+import it.unibg.smartrescue.dao.UtenteDAO;
+import it.unibg.smartrescue.dao.UtenteDAOImpl;
+import it.unibg.smartrescue.model.Dotazione;
+import it.unibg.smartrescue.model.Mezzo;
+import it.unibg.smartrescue.model.StatoDotazione;
+import it.unibg.smartrescue.model.StatoMezzo;
+import it.unibg.smartrescue.model.StatoTurno;
+import it.unibg.smartrescue.model.UtenteQualifica;
+import it.unibg.smartrescue.service.MezzoService;
+import it.unibg.smartrescue.service.SmartDispatchService;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -72,6 +100,11 @@ public class MainController {
     private final TurnoDAO turnoDAO = new TurnoDAOImpl();
     private final TurnoService turnoService = new TurnoService(turnoDAO);
     private final AuthService authService = new AuthService();
+    private final MezzoDAO mezzoDAO = new MezzoDAOImpl();
+    private final MezzoService mezzoService = new MezzoService(mezzoDAO);
+    private final UtenteDAO utenteDAO = new UtenteDAOImpl();
+    private final QualificaDAO qualificaDAO = new QualificaDAOImpl();
+    private final SmartDispatchService smartDispatchService = new SmartDispatchService(utenteDAO, qualificaDAO, new it.unibg.smartrescue.dao.NotificaDAOImpl());
 
     private Utente utenteCorrente;
     private int giornoSelezionato = LocalDate.now().getDayOfMonth();
@@ -585,10 +618,164 @@ public class MainController {
     @FXML
     private void mostraStatoTurno() {
         attivaBottone(btnStatoTurno);
-        cambiaVista(creaPlaceholder(
-                "Stato del turno",
-                "Gestione equipaggio, verifica dotazioni del mezzo, ricerca sostituti idonei e conferma turno."
-        ));
+        cambiaVista(creaIndicatoreCaricamento("Caricamento turni da supervisionare..."));
+
+        Task<List<Turno>> task = new Task<>() {
+            @Override
+            protected List<Turno> call() {
+                DemoDataSeeder.inizializzaDatiDemoSeVuoto();
+                return turnoDAO.findByMeseConDettagli(YearMonth.now());
+            }
+        };
+
+        task.setOnSucceeded(e -> costruisciVistaStatoTurno(task.getValue()));
+        task.setOnFailed(e -> {
+            logger.error("Errore caricamento vista Stato del turno", task.getException());
+            mostraErroreGenerico("Impossibile caricare i turni dal database.");
+        });
+        avviaTaskInBackground(task);
+    }
+
+    private void costruisciVistaStatoTurno(List<Turno> turni) {
+        VBox box = new VBox(16);
+
+        VBox header = new VBox(4);
+        Label titolo = new Label("Stato dei turni · Supervisione Capoturno");
+        titolo.getStyleClass().add("page-title");
+        Label sub = new Label("Controlla equipaggi e mezzi, cerca sostituti idonei (Smart Dispatch), conferma o annulla i turni.");
+        sub.setStyle("-fx-text-fill: #64748B;");
+        header.getChildren().addAll(titolo, sub);
+        box.getChildren().add(header);
+
+        if (turni.isEmpty()) {
+            box.getChildren().add(creaPlaceholder("Nessun turno presente", "Non ci sono turni pianificati per questo mese."));
+        } else {
+            for (Turno t : turni) {
+                VBox card = new VBox(10);
+                card.getStyleClass().add("card");
+
+                String nomeArea = (t.getAreaServizio() != null) ? t.getAreaServizio().getNome() : "Turno";
+                HBox topRow = new HBox(10);
+                topRow.setAlignment(Pos.CENTER_LEFT);
+                Label lTit = new Label(nomeArea + " · " + t.getData() + " (" + t.getOraInizio() + "–" + t.getOraFine() + ")");
+                lTit.getStyleClass().add("section-title");
+                Region sp = new Region();
+                HBox.setHgrow(sp, Priority.ALWAYS);
+
+                String statoCss = switch (t.getStato()) {
+                    case CONFERMATO -> "badge-green";
+                    case ANNULLATO -> "badge-red";
+                    default -> "badge-yellow";
+                };
+                topRow.getChildren().addAll(lTit, sp, creaBadge(t.getStato().name(), statoCss));
+
+                String mezzoTxt = (t.getMezzo() != null)
+                        ? "Mezzo: " + t.getMezzo().getModello() + " [" + t.getMezzo().getTarga() + "] · " + t.getMezzo().getStato()
+                        : "Attività di sede (nessun mezzo richiesto)";
+                Label lMezzo = new Label(mezzoTxt);
+                lMezzo.setStyle("-fx-text-fill: #475569; -fx-font-size: 12.5px;");
+                card.getChildren().addAll(topRow, lMezzo);
+
+                // Elenco posizioni equipaggio con bottone Cerca sostituti
+                if (t.getPosizioni() != null) {
+                    for (PosizioneTurno p : t.getPosizioni()) {
+                        HBox rowPos = new HBox(10);
+                        rowPos.setAlignment(Pos.CENTER_LEFT);
+                        rowPos.setStyle("-fx-background-color: #F8FAFC; -fx-background-radius: 8; -fx-padding: 8 12;");
+
+                        Label lRuolo = new Label(p.getNomeRuolo());
+                        lRuolo.setStyle("-fx-font-weight: bold; -fx-text-fill: #0F172A;");
+                        Region spPos = new Region();
+                        HBox.setHgrow(spPos, Priority.ALWAYS);
+
+                        if (p.isLibera()) {
+                            Button btnSost = new Button("Cerca sostituti");
+                            btnSost.setMinWidth(Region.USE_PREF_SIZE);
+                            btnSost.getStyleClass().add("btn-secondary");
+                            btnSost.setOnAction(ev -> eseguiRicercaSostituti(t, p));
+                            rowPos.getChildren().addAll(lRuolo, spPos, creaBadge("! Scoperto", "badge-red"), btnSost);
+                        } else {
+                            String nomeVol = p.getUtenteAssegnato().getNome() + " " + p.getUtenteAssegnato().getCognome();
+                            rowPos.getChildren().addAll(lRuolo, spPos, creaBadge("✓ " + nomeVol, "badge-green"));
+                        }
+                        card.getChildren().add(rowPos);
+                    }
+                }
+
+                // Azioni Capoturno: Conferma e Annulla (GUI.10, GUI.11, GUI.13)
+                HBox azioni = new HBox(10);
+                azioni.setAlignment(Pos.CENTER_RIGHT);
+
+                Button btnConferma = new Button("Conferma turno");
+                btnConferma.setMinWidth(Region.USE_PREF_SIZE);
+                btnConferma.getStyleClass().add("btn-primary");
+                btnConferma.setDisable(t.getStato() != StatoTurno.INCOMPLETO);
+                btnConferma.setOnAction(ev -> {
+                    EsitoValidazione esito = turnoService.confermaTurno(utenteCorrente, t);
+                    if (esito.isValido()) {
+                        Alert ok = new Alert(Alert.AlertType.INFORMATION, "Turno confermato con successo!");
+                        ok.setHeaderText(null);
+                        ok.showAndWait();
+                        mostraStatoTurno();
+                    } else {
+                        Alert err = new Alert(Alert.AlertType.WARNING, esito.getMessaggio());
+                        err.setTitle("Conferma bloccata");
+                        err.setHeaderText("Carenze del turno (FUN.21)");
+                        err.showAndWait();
+                    }
+                });
+
+                Button btnAnnulla = new Button("Annulla turno");
+                btnAnnulla.setMinWidth(Region.USE_PREF_SIZE);
+                btnAnnulla.getStyleClass().add("btn-secondary");
+                btnAnnulla.setDisable(t.getStato() == StatoTurno.ANNULLATO || t.getStato() == StatoTurno.CONCLUSO);
+                btnAnnulla.setOnAction(ev -> {
+                    if (chiediConfermaAnnullamento("Annulla turno", "Sei sicuro di voler annullare il turno " + nomeArea + " del " + t.getData() + "?")) {
+                        t.setStato(StatoTurno.ANNULLATO);
+                        turnoDAO.aggiorna(t);
+                        mostraStatoTurno();
+                    }
+                });
+
+                azioni.getChildren().addAll(btnAnnulla, btnConferma);
+                card.getChildren().add(azioni);
+                box.getChildren().add(card);
+            }
+        }
+
+        ScrollPane scroll = new ScrollPane(box);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        cambiaVista(scroll);
+    }
+
+    private void eseguiRicercaSostituti(Turno turno, PosizioneTurno pos) {
+        Task<List<Utente>> task = new Task<>() {
+            @Override
+            protected List<Utente> call() {
+                return smartDispatchService.cercaSostitutiIdonei(turno, pos);
+            }
+        };
+        task.setOnSucceeded(e -> {
+            List<Utente> candidati = task.getValue();
+            Alert info = new Alert(Alert.AlertType.INFORMATION);
+            info.setTitle("Smart Dispatch · Sostituti idonei");
+            info.setHeaderText("Posizione: " + pos.getNomeRuolo() + " (" + turno.getData() + ")");
+            if (candidati.isEmpty()) {
+                info.setContentText("Nessun volontario idoneo e disponibile trovato con i requisiti e il riposo di 8 ore.");
+            } else {
+                String elenco = candidati.stream()
+                        .map(u -> "• " + u.getNome() + " " + u.getCognome() + " (" + u.getEmail() + ")")
+                        .collect(Collectors.joining("\n"));
+                info.setContentText("Volontari idonei trovati (" + candidati.size() + "):\n\n" + elenco);
+            }
+            info.showAndWait();
+        });
+        task.setOnFailed(e -> {
+            logger.error("Errore ricerca sostituti Smart Dispatch", task.getException());
+            mostraErroreGenerico("Errore durante la ricerca dei sostituti.");
+        });
+        avviaTaskInBackground(task);
     }
 
     @FXML
@@ -707,28 +894,241 @@ public class MainController {
     @FXML
     private void mostraAdminMezzi() {
         attivaBottone(btnAdminMezzi);
-        cambiaVista(creaPlaceholder(
-                "Gestione mezzi",
-                "Elenco mezzi con tipo, stato operativo, dotazioni e prossima manutenzione."
-        ));
+        cambiaVista(creaIndicatoreCaricamento("Caricamento flotta mezzi da SQLite..."));
+
+        Task<List<Mezzo>> task = new Task<>() {
+            @Override
+            protected List<Mezzo> call() {
+                DemoDataSeeder.inizializzaDatiDemoSeVuoto();
+                return mezzoDAO.trovaTutti();
+            }
+        };
+        task.setOnSucceeded(e -> costruisciVistaAdminMezzi(task.getValue()));
+        task.setOnFailed(e -> {
+            logger.error("Errore caricamento mezzi", task.getException());
+            mostraErroreGenerico("Impossibile caricare la flotta mezzi.");
+        });
+        avviaTaskInBackground(task);
+    }
+
+    private void costruisciVistaAdminMezzi(List<Mezzo> mezzi) {
+        VBox box = new VBox(16);
+
+        VBox header = new VBox(4);
+        Label titolo = new Label("Gestione mezzi e dotazioni");
+        titolo.getStyleClass().add("page-title");
+        Label sub = new Label("Monitora la flotta, aggiorna lo stato operativo e simula i parametri di bordo su richiesta.");
+        sub.setStyle("-fx-text-fill: #64748B;");
+        header.getChildren().addAll(titolo, sub);
+        box.getChildren().add(header);
+
+        if (mezzi.isEmpty()) {
+            box.getChildren().add(creaPlaceholder("Nessun mezzo", "Nessun veicolo registrato nel database."));
+        } else {
+            for (Mezzo m : mezzi) {
+                VBox card = new VBox(10);
+                card.getStyleClass().add("card");
+
+                HBox top = new HBox(10);
+                top.setAlignment(Pos.CENTER_LEFT);
+                Label lTit = new Label(m.getModello() + " · Targa " + m.getTarga() + " (" + m.getTipo() + ")");
+                lTit.getStyleClass().add("section-title");
+                Region sp = new Region();
+                HBox.setHgrow(sp, Priority.ALWAYS);
+
+                String badgeCss = switch (m.getStato()) {
+                    case DISPONIBILE -> "badge-green";
+                    case IN_MANUTENZIONE -> "badge-yellow";
+                    default -> "badge-red";
+                };
+                top.getChildren().addAll(lTit, sp, creaBadge(m.getStato().name(), badgeCss));
+
+                String man = (m.getProssimaManutenzione() != null) ? m.getProssimaManutenzione().toString() : "Non programmata";
+                Label lMan = new Label("Prossima manutenzione: " + man);
+                lMan.setStyle("-fx-text-fill: #475569; -fx-font-size: 12.5px;");
+                card.getChildren().addAll(top, lMan);
+
+                // Dotazioni del mezzo
+                if (m.getDotazioni() == null || m.getDotazioni().isEmpty()) {
+                    Label lNoDot = new Label("Nessuna dotazione registrata su questo mezzo.");
+                    lNoDot.setStyle("-fx-text-fill: #64748B; -fx-font-size: 12px;");
+                    card.getChildren().add(lNoDot);
+                } else {
+                    for (Dotazione d : m.getDotazioni()) {
+                        String dotCss = d.getStato() == StatoDotazione.OK ? "badge-green"
+                                : d.getStato() == StatoDotazione.CARENTE ? "badge-yellow" : "badge-red";
+                        card.getChildren().add(creaRigaQualifica(
+                                d.getNome(),
+                                "Valore: " + d.getValoreAttuale() + " " + (d.getUnitaMisura() != null ? d.getUnitaMisura() : "")
+                                        + " (soglia min: " + d.getSogliaMinima() + ")",
+                                d.getStato().name(),
+                                dotCss
+                        ));
+                    }
+                }
+
+                // Pulsanti cambio stato (FUN.30) e simulazione (FUN.34)
+                FlowPane bottoni = new FlowPane(8, 8);
+                Button bDisp = new Button("Disponibile");
+                bDisp.getStyleClass().add("btn-secondary");
+                bDisp.setOnAction(ev -> {
+                    mezzoService.impostaStatoMezzo(m, StatoMezzo.DISPONIBILE);
+                    mostraAdminMezzi();
+                });
+
+                Button bMan = new Button("In manutenzione");
+                bMan.getStyleClass().add("btn-secondary");
+                bMan.setOnAction(ev -> {
+                    mezzoService.impostaStatoMezzo(m, StatoMezzo.IN_MANUTENZIONE);
+                    mostraAdminMezzi();
+                });
+
+                Button bFs = new Button("Fuori servizio");
+                bFs.getStyleClass().add("btn-secondary");
+                bFs.setOnAction(ev -> {
+                    mezzoService.impostaStatoMezzo(m, StatoMezzo.FUORI_SERVIZIO);
+                    mostraAdminMezzi();
+                });
+
+                Button bSim = new Button("Simula parametri");
+                bSim.getStyleClass().add("btn-primary");
+                bSim.setOnAction(ev -> {
+                    List<Dotazione> carenti = mezzoService.simulaEVerificaDotazioni(m);
+                    Alert info = new Alert(carenti.isEmpty() ? Alert.AlertType.INFORMATION : Alert.AlertType.WARNING);
+                    info.setTitle("Simulazione telemetria IoT");
+                    info.setHeaderText("Mezzo " + m.getModello() + " [" + m.getTarga() + "]");
+                    if (m.getDotazioni() == null || m.getDotazioni().isEmpty()) {
+                        info.setContentText("Nessuna dotazione presente da simulare.");
+                    } else if (carenti.isEmpty()) {
+                        info.setContentText("Tutte le dotazioni risultano conformi (OK).");
+                    } else {
+                        String msg = carenti.stream()
+                                .map(d -> "• " + d.getNome() + ": " + d.getValoreAttuale() + " (" + d.getStato() + ")")
+                                .collect(Collectors.joining("\n"));
+                        info.setContentText("Attenzione, rilevate dotazioni carenti:\n" + msg);
+                    }
+                    info.showAndWait();
+                    costruisciVistaAdminMezzi(mezzi);
+                });
+
+                bottoni.getChildren().addAll(bDisp, bMan, bFs, bSim);
+                card.getChildren().add(bottoni);
+                box.getChildren().add(card);
+            }
+        }
+
+        ScrollPane scroll = new ScrollPane(box);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        cambiaVista(scroll);
     }
 
     @FXML
     private void mostraAdminTurni() {
         attivaBottone(btnAdminTurni);
-        cambiaVista(creaPlaceholder(
-                "Pianifica turni",
-                "Creazione turni con area di servizio, orari, posizioni, requisiti e mezzo."
-        ));
+        cambiaVista(creaIndicatoreCaricamento("Caricamento riepilogo turni del mese..."));
+
+        Task<List<Turno>> task = new Task<>() {
+            @Override
+            protected List<Turno> call() {
+                DemoDataSeeder.inizializzaDatiDemoSeVuoto();
+                return turnoDAO.findByMeseConDettagli(YearMonth.now());
+            }
+        };
+        task.setOnSucceeded(e -> {
+            List<Turno> turni = task.getValue();
+            VBox box = new VBox(16);
+            Label titolo = new Label("Pianificazione e riepilogo turni");
+            titolo.getStyleClass().add("page-title");
+            Label sub = new Label("Panoramica dei " + turni.size() + " turni registrati nel mese corrente su SQLite.");
+            sub.setStyle("-fx-text-fill: #64748B;");
+            box.getChildren().addAll(titolo, sub);
+
+            for (Turno t : turni) {
+                String nomeArea = (t.getAreaServizio() != null) ? t.getAreaServizio().getNome() : "Turno";
+                LivelloCopertura cov = t.calcolaCopertura();
+                String badgeCss = switch (cov) {
+                    case VERDE -> "badge-green";
+                    case GIALLO -> "badge-yellow";
+                    case ROSSO -> "badge-red";
+                };
+                String mezzo = (t.getMezzo() != null) ? " · " + t.getMezzo().getModello() : " · Sede";
+                box.getChildren().add(creaRigaQualifica(
+                        nomeArea + " — " + t.getData() + " (" + t.getOraInizio() + "–" + t.getOraFine() + ")",
+                        "Stato: " + t.getStato() + mezzo,
+                        cov.name(),
+                        badgeCss
+                ));
+            }
+            ScrollPane scroll = new ScrollPane(box);
+            scroll.setFitToWidth(true);
+            scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+            cambiaVista(scroll);
+        });
+        task.setOnFailed(e -> {
+            logger.error("Errore caricamento turni admin", task.getException());
+            mostraErroreGenerico("Impossibile caricare i turni.");
+        });
+        avviaTaskInBackground(task);
     }
 
     @FXML
     private void mostraAdminVolontari() {
         attivaBottone(btnAdminVolontari);
-        cambiaVista(creaPlaceholder(
-                "Volontari e qualifiche",
-                "Gestione anagrafiche, ruoli, qualifiche e relative scadenze."
-        ));
+        cambiaVista(creaIndicatoreCaricamento("Caricamento anagrafica volontari e qualifiche..."));
+
+        Task<List<Utente>> task = new Task<>() {
+            @Override
+            protected List<Utente> call() {
+                DemoDataSeeder.inizializzaDatiDemoSeVuoto();
+                List<Utente> utenti = utenteDAO.trovaTutti();
+                for (Utente u : utenti) {
+                    u.setQualifiche(qualificaDAO.trovaQualifichePerUtente(u.getIdUtente()));
+                }
+                return utenti;
+            }
+        };
+        task.setOnSucceeded(e -> {
+            List<Utente> utenti = task.getValue();
+            VBox box = new VBox(16);
+            Label titolo = new Label("Volontari e qualifiche");
+            titolo.getStyleClass().add("page-title");
+            Label sub = new Label("Elenco di " + utenti.size() + " utenti registrati nel database con ruoli e brevetti.");
+            sub.setStyle("-fx-text-fill: #64748B;");
+            box.getChildren().addAll(titolo, sub);
+
+            for (Utente u : utenti) {
+                VBox card = new VBox(8);
+                card.getStyleClass().add("card");
+                String qualTxt;
+                if (u.getQualifiche() == null || u.getQualifiche().isEmpty()) {
+                    qualTxt = "Nessuna qualifica registrata.";
+                } else {
+                    qualTxt = u.getQualifiche().stream()
+                            .map(q -> q.getQualifica().getCodice()
+                                    + (q.getDataScadenza() != null ? " (scad. " + q.getDataScadenza() + ")" : " (permanente)"))
+                            .collect(Collectors.joining(" · "));
+                }
+                String ruoloCss = u.getRuolo() == RuoloUtente.AMMINISTRATORE ? "badge-red"
+                        : u.getRuolo() == RuoloUtente.CAPOTURNO ? "badge-yellow" : "badge-green";
+                card.getChildren().add(creaRigaQualifica(
+                        u.getNome() + " " + u.getCognome() + " (" + u.getEmail() + ")",
+                        "Qualifiche: " + qualTxt,
+                        u.getRuolo().name(),
+                        ruoloCss
+                ));
+                box.getChildren().add(card);
+            }
+            ScrollPane scroll = new ScrollPane(box);
+            scroll.setFitToWidth(true);
+            scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+            cambiaVista(scroll);
+        });
+        task.setOnFailed(e -> {
+            logger.error("Errore caricamento volontari admin", task.getException());
+            mostraErroreGenerico("Impossibile caricare i volontari.");
+        });
+        avviaTaskInBackground(task);
     }
 
     @FXML
