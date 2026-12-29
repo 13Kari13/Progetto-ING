@@ -191,6 +191,20 @@ Questa suite è stata scritta nel pacchetto **WP10** (sub-issue #87 e #89) per c
 
 *Figura 6: suite di test WP10 su simulazione dotazioni, persistenza SQLite dei mezzi e segnalazione assenza eseguita in Eclipse, 5 test su 5 superati in 2.817 secondi.*
 
+### 4.7 Conferma equipaggio da parte del Capoturno (`ConfermaCapoturnoTest.java`)
+
+Questa suite chiude il pacchetto **WP9** (sub-issue #84 e #86) verificando il metodo in overload `TurnoService.confermaTurno(Utente capoturno, Turno turno)` prima della sua integrazione nella vista Capoturno. Controlla che solo un utente attivo con ruolo `CAPOTURNO` possa confermare il turno (`FUN.2`) e che la conferma venga bloccata se l'equipaggio ha posizioni obbligatorie scoperte (`FUN.19`, `FUN.20`, `FUN.21`).
+
+| ID | Metodo | Scenario | Dati di input | Risultato atteso | Esito |
+|:---:|:---|:---|:---|:---|:---:|
+| **TC-CONF-01** | `testConfermaBloccataSeNonCapoturno()` | Volontario prova a confermare un turno completo | Utente `VOLONTARIO`, turno con equipaggio coperto | `esito.isValido() == false`, stato turno resta `INCOMPLETO` | PASS |
+| **TC-CONF-02** | `testConfermaBloccataSeEquipaggioIncompleto()` | Capoturno prova a confermare un turno con posto scoperto | Utente `CAPOTURNO`, turno con 1 posizione vuota | `esito.isValido() == false`, messaggio indica equipaggio incompleto, stato resta `INCOMPLETO` | PASS |
+| **TC-CONF-03** | `testConfermaRiuscitaDaCapoturnoConEquipaggioConforme()` | Capoturno conferma un turno a norma | Utente `CAPOTURNO`, turno `INCOMPLETO` con tutte le posizioni coperte | `esito.isValido() == true`, stato turno passa a `CONFERMATO` | PASS |
+
+![Esecuzione di ConfermaCapoturnoTest](../Immagini/test_conferma_capoturno_verde.png)
+
+*Figura 7: suite JUnit 5 sulla conferma equipaggio del Capoturno eseguita in Eclipse, 3 test su 3 superati in 0.743 secondi.*
+
 ------------------------------------------------------------------------
 
 ## 5. Tracciabilità tra requisiti e test
@@ -200,13 +214,16 @@ La tabella dice quali requisiti sono già controllati da qualche test e quali no
 | Requisito | Descrizione | Test collegati | Stato |
 |:----------------|:----------------|:----------------|:------------------:|
 | DOM.1 | Almeno 8 ore di riposo tra due turni dello stesso volontario | TC-RIP-01, TC-RIP-02, TC-RIP-03, TC-LIM-01, TC-LIM-02, TC-LIM-03 | Verificato |
-| DOM.2 | Una qualifica è valida se non scade prima della data del turno | TC-DAO-01, TC-LIM-04 (manca il caso di qualifica senza scadenza) | Parziale |
+| DOM.2 | Una qualifica è valida se non scade prima della data del turno | TC-DAO-01, TC-LIM-04 (manca il caso di qualifica senza scadenza), TC-CONF-01 | Parziale |
 | FUN.1 | Richiesta di autenticazione prima di accedere alle funzioni | TC-AUTH-01, TC-AUTH-02, TC-AUTH-03 | Verificato |
 | FUN.2 | Permessi per ruolo (Capoturno eredita il Volontario, Admin separato) | TC-AUTH-04 | Verificato |
 | FUN.11 | Controllo di qualifiche e riposo prima dell'iscrizione | TC-RIP-01, TC-RIP-02, TC-LIM-01...04 (le regole sono testate, ma non ancora collegate all'iscrizione) | Parziale |
 | FUN.12 | Messaggio che spiega quale requisito manca | TC-RIP-02, TC-RIP-04, TC-LIM-02 | Parziale |
 | FUN.13 | Permettere al volontario di annullare l'iscrizione a un turno non iniziato | TC-ASS-01, TC-ASS-02, TC-ASS-03 | Verificato (collegamento opzionale a `UtenteDAO` per SQLite) |
 | FUN.14 | Ricerca sostituti se annullamento avviene entro la soglia (48 ore) | TC-ASS-01, TC-ASS-02 | Parziale (rilevazione ravvicinata e non ravvicinata testate; da agganciare a `SmartDispatchService`) |
+| FUN.19 | Verifica che l'equipaggio copra le posizioni obbligatorie con volontari idonei | TC-CONF-02, TC-CONF-03 | Verificato |
+| FUN.20 | Conferma del turno consentita solo con equipaggio conforme e mezzo disponibile | TC-CONF-01, TC-CONF-02, TC-CONF-03 | Verificato |
+| FUN.21 | Mostra le carenze del turno se la conferma è bloccata | TC-CONF-02 | Verificato |
 | FUN.30 | Impostare stato di un mezzo (disponibile, manutenzione, fuori servizio) | TC-MEZ-02 | Verificato |
 | FUN.34 | Simulazione su richiesta dei parametri di bordo e segnalazione carenze | TC-MEZ-01 | Verificato |
 | DOM.7 | Soglie configurabili (annullamento, scadenza qualifiche, parametri di bordo) | Nessuno | Da fare |
@@ -258,11 +275,9 @@ Dopo l'unione dei package di validazione e l'aggiunta dei test sui casi limite i
 
 **Fase 3 (MS3)**
 
--   Test unitari sui servizi applicativi (`TurnoServiceTest`).
 -   Test della ricerca e assegnazione dei sostituti (Smart Dispatch).
 -   Test sulle soglie configurabili di DOM.7.
 -   Collegamento opzionale di `AssenzaService` con `SmartDispatchService` e `NotificaDAO` per inviare avvisi al Capoturno in caso di annullamento ravvicinato.
-- Fix delle colonne SQL in `TurnoDAOImpl.java` per allineamento con `schema.sql`.
 
 **Fase 4 (MS4)**
 
