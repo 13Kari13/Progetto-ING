@@ -735,6 +735,22 @@ public class MainController {
     private void eseguiLogout() {
         authService.logout();
         logger.info("Sessione utente chiusa dall'interfaccia.");
+        try {
+            javafx.fxml.FXMLLoader loader = new javafx.fxml.FXMLLoader(
+                    getClass().getResource("/it/unibg/smartrescue/view/LoginView.fxml")
+            );
+            javafx.scene.Parent root = loader.load();
+            javafx.scene.Scene scene = new javafx.scene.Scene(root);
+            scene.getStylesheets().add(
+                    getClass().getResource("/it/unibg/smartrescue/view/style.css").toExternalForm()
+            );
+            javafx.stage.Stage stage = (javafx.stage.Stage) contentArea.getScene().getWindow();
+            stage.setTitle("Smart Rescue System — Accesso");
+            stage.setScene(scene);
+        } catch (Exception ex) {
+            logger.error("Errore durante il ritorno al Login", ex);
+            mostraErroreGenerico("Errore durante il logout.");
+        }
     }
 
     public void mostraErroreRequisiti(String nomePosizione, String dettaglioTurno, List<String> errori) {
