@@ -34,12 +34,12 @@ public class DemoDataSeeder {
             }
 
             // 1. Utenti demo e ambulanza
-            int idVol1 = inserisciUtenteSeAssente(conn, "Giulia", "Ferri", "giulia.ferri@cri.it", "VOLONTARIO");
-            int idVol2 = inserisciUtenteSeAssente(conn, "Marco", "Bellini", "marco.bellini@cri.it", "VOLONTARIO");
-            int idVol3 = inserisciUtenteSeAssente(conn, "Paolo", "Gentile", "paolo.gentile@cri.it", "CAPOTURNO");
-
-            // Utente Anna Rossi con BLSD valido e patente CRI emergenza SCADUTA (per testare #97)
-            int idAnna = inserisciUtenteSeAssente(conn, "Anna", "Rossi", "anna@cri.it", "VOLONTARIO");
+            int idVol1 = inserisciUtenteSeAssente(conn, "Giulia", "Ferri", "giulia.ferri@cri.it", "VOLONTARIO", "volontario123");
+            int idVol2 = inserisciUtenteSeAssente(conn, "Marco", "Bellini", "marco.bellini@cri.it", "VOLONTARIO", "volontario123");
+            int idVol3 = inserisciUtenteSeAssente(conn, "Paolo", "Gentile", "paolo.gentile@cri.it", "CAPOTURNO", "capoturno123");
+           
+            int idAnna = inserisciUtenteSeAssente(conn, "Anna", "Rossi", "anna@cri.it", "VOLONTARIO", "volontario123");
+            inserisciUtenteSeAssente(conn, "Admin", "CRI", "admin@cri.it", "AMMINISTRATORE", "admin123");
             assegnaQualificaSeAssente(conn, idAnna, "CRI", "2024-01-10", null);
             assegnaQualificaSeAssente(conn, idAnna, "BLSD", "2025-05-01", "2027-05-01");
             assegnaQualificaSeAssente(conn, idAnna, "PAT_CRI_EM", "2021-09-12", "2026-09-12");
@@ -99,19 +99,20 @@ public class DemoDataSeeder {
         }
     }
 
-    private static int inserisciUtenteSeAssente(Connection conn, String nome, String cognome, String email, String ruolo) throws SQLException {
+    private static int inserisciUtenteSeAssente(Connection conn, String nome, String cognome, String email, String ruolo, String passwordChiaro) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement("SELECT idUtente FROM utente WHERE email = ?")) {
             ps.setString(1, email);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return rs.getInt(1);
             }
         }
-        String sql = "INSERT INTO utente (nome, cognome, email, passwordHash, telefono, ruolo, attivo) VALUES (?, ?, ?, 'demo_hash', '3330000000', ?, 1)";
+        String sql = "INSERT INTO utente (nome, cognome, email, passwordHash, telefono, ruolo, attivo) VALUES (?, ?, ?, ?, '3330000000', ?, 1)";
         try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, nome);
             ps.setString(2, cognome);
             ps.setString(3, email);
-            ps.setString(4, ruolo);
+            ps.setString(4, it.unibg.smartrescue.service.AuthService.hashPassword(passwordChiaro));
+            ps.setString(5, ruolo);
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 if (keys.next()) return keys.getInt(1);

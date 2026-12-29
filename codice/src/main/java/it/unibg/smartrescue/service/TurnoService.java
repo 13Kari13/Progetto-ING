@@ -83,6 +83,25 @@ public class TurnoService {
 
         return EsitoValidazione.ok();
     }
+    
+    /**
+     * Sub-issue #84: Conferma del turno e dell'equipaggio da parte del Capoturno (FUN.2, FUN.19, FUN.20, FUN.21).
+     */
+    public EsitoValidazione confermaTurno(Utente capoturno, Turno turno) {
+        if (capoturno == null || !capoturno.isAttivo() || capoturno.getRuolo() != it.unibg.smartrescue.model.RuoloUtente.CAPOTURNO) {
+            return EsitoValidazione.errore("Operazione non consentita: solo un Capoturno attivo può confermare il turno.");
+        }
+        if (turno == null) {
+            return EsitoValidazione.errore("Turno non valido.");
+        }
+        if (turno.getStato() != StatoTurno.INCOMPLETO) {
+            return EsitoValidazione.errore("Impossibile confermare: il turno è in stato " + turno.getStato() + ".");
+        }
+        if (!turno.isEquipaggioConforme()) {
+            return EsitoValidazione.errore("Conferma bloccata (FUN.21): equipaggio incompleto, ci sono posizioni obbligatorie scoperte.");
+        }
+        return confermaTurno(turno);
+    }
 
     private void aggiornaCoperturaTurno(Turno turno) {
         // Verifica la conformità dell'equipaggio; lo stato passa a CONFERMATO al momento della confermaTurno
