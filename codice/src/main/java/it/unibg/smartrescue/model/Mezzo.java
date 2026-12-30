@@ -44,10 +44,7 @@ public class Mezzo {
      * Rispetta la regola FUN.31: non disponibile se in manutenzione, fuori servizio o dotazioni carenti.
      */
     public boolean isDisponibile(LocalDate data, LocalTime inizio, LocalTime fine) {
-        if (this.stato != StatoMezzo.DISPONIBILE) {
-            return false;
-        }
-        return verificaDotazioni();
+        return this.stato==StatoMezzo.DISPONIBILE && this.verificaDotazioni();
     }
 
     /**
@@ -126,5 +123,18 @@ public class Mezzo {
 
     public void setDotazioni(List<Dotazione> dotazioni) {
         this.dotazioni = dotazioni != null ? dotazioni : new ArrayList<>();
+    }
+    
+    /**
+     * Esegue su richiesta la simulazione dei parametri telemetrici di tutte le dotazioni a bordo (FUN.34).
+     */
+    public void simulaParametriSuRichiesta() {
+        if (dotazioni != null) {
+            for (Dotazione d : dotazioni) {
+                if (d != null) {
+                    d.simulaParametro();
+                }
+            }
+        }
     }
 }
