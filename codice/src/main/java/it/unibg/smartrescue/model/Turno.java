@@ -1,5 +1,6 @@
 package it.unibg.smartrescue.model;
 
+import java.time.LocalDateTime;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -38,6 +39,35 @@ public class Turno {
         this.oraFine = f;
         this.areaServizio = a;
     }
+
+    /**
+  * Calcola data e ora di inizio del turno.
+  *
+  * @return LocalDateTime di inizio oppure null se data o oraInizio sono null
+  */
+ public LocalDateTime calcolaInizioDateTime() {
+     if (this.data == null || this.oraInizio == null) {
+         return null;
+     }
+     return LocalDateTime.of(this.data, this.oraInizio);
+ }
+
+ /**
+  * Calcola data e ora di fine del turno, gestendo anche i turni notturni
+  * che terminano oltre la mezzanotte (il giorno successivo).
+  *
+  * @return LocalDateTime di fine oppure null se data o orari sono null
+  */
+ public LocalDateTime calcolaFineDateTime() {
+     if (this.data == null || this.oraInizio == null || this.oraFine == null) {
+         return null;
+     }
+     LocalDateTime fine = LocalDateTime.of(this.data, this.oraFine);
+     if (!this.oraFine.isAfter(this.oraInizio)) {
+         fine = fine.plusDays(1);
+     }
+     return fine;
+ }
 
     // ==========================================
     // METODI DI BUSINESS LOGIC
