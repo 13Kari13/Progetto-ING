@@ -179,21 +179,21 @@ public class SmartDispatchService {
             return true;
         }
 
-        LocalDateTime inizioNuovo = LocalDateTime.of(nuovoTurno.getData(), nuovoTurno.getOraInizio());
-        LocalDateTime fineNuovo = calcolaFine(nuovoTurno);
+       LocalDateTime inizioNuovo = nuovoTurno.calcolaInizioDateTime();
+       LocalDateTime fineNuovo = nuovoTurno.calcolaFineDateTime();
 
         LocalDateTime fineTurnoPrecedentePiuVicino = null;
 
         for (Turno esistente : u.getTurni()) {
-            if (esistente.getStato() == StatoTurno.ANNULLATO
-                    || esistente.getData() == null
-                    || esistente.getOraInizio() == null
-                    || esistente.getOraFine() == null) {
-                continue;
-            }
+           if (esistente.getStato() == StatoTurno.ANNULLATO) {
+             continue;
+}
 
-            LocalDateTime inizioEsistente = LocalDateTime.of(esistente.getData(), esistente.getOraInizio());
-            LocalDateTime fineEsistente = calcolaFine(esistente);
+LocalDateTime inizioEsistente = esistente.calcolaInizioDateTime();
+LocalDateTime fineEsistente = esistente.calcolaFineDateTime();
+if (inizioEsistente == null || fineEsistente == null) {
+    continue;
+}
 
             // 1. Esclude sovrapposizioni dirette nella stessa fascia oraria
             if (inizioNuovo.isBefore(fineEsistente) && fineNuovo.isAfter(inizioEsistente)) {
@@ -224,11 +224,5 @@ public class SmartDispatchService {
         return true;
     }
 
-    private LocalDateTime calcolaFine(Turno t) {
-        LocalDateTime fine = LocalDateTime.of(t.getData(), t.getOraFine());
-        if (!t.getOraFine().isAfter(t.getOraInizio())) {
-            fine = fine.plusDays(1);
-        }
-        return fine;
-    }
+   
 }
