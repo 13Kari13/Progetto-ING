@@ -29,7 +29,19 @@ Il ciclo di vita è stato suddiviso in **14 Work Package (WP1–WP14)** raggrupp
     * *WP7 (scadenza interna 30 nov):* completamento del modello di dominio e implementazione della persistenza SQLite (Singleton in modalità WAL, classi DAO e test di integrazione).
     * *WP8 (scadenza interna 5 dic):* implementazione delle regole di validazione (pattern *Strategy* su qualifiche, scadenze e riposo minimo di 8 ore) e suite di test unitari JUnit 5.
 
-* Le altre due milestone le completiamo dopo insieme
+* **Milestone 3 (`MS3 – Integrazione dei moduli`)**
+  * **Finestra temporale:** **7 dicembre – 28 dicembre 2026** (scadenza aggiornata dal team a seguito della pausa esami).
+  * **Obiettivi e incrementi prodotti:**
+    * *WP9 (Login e servizio turni):* autenticazione con hash SHA-256 (`AuthService`, `SessioneUtente`), permessi per ruolo, iscrizione/conferma turno (`TurnoService`, `TurnoDAO`) e controllo assegnabilità mezzo (`RegolaAssegnabilitaMezzo`).
+    * *WP10 (Assenze, sostituti e stato dei mezzi):* segnalazione assenza (`AssenzaService`), ricerca sostituti idonei (`SmartDispatchService`, `NotificaDAO`), persistenza e simulazione parametri dei mezzi (`MezzoDAOImpl`, `MezzoService`).
+    * *WP11 (Interfaccia grafica):* viste JavaFX per ruolo (`Launcher`, `App`, `LoginView.fxml`, `MainView.fxml`, `style.css`), navigazione per ruolo (#94), dialoghi di errore requisiti (#97), thread asincrono `SmartRescue-DB-Worker` tramite `javafx.concurrent.Task` (#96), 16 aree suddivise nelle 5 categorie ufficiali (#98) e calendario a semafori reale verde/giallo/rosso (#95).
+
+* **Milestone 4 (`MS4 – Consegna del progetto`)**
+  * **Finestra temporale:** **29 dicembre 2026 – 2 gennaio 2027**.
+  * **Obiettivi e incrementi prodotti:**
+    * *WP12 (Test, misure e refactoring):* aggiornamento `5-Testing.md` (con tutte e 9 le suite JUnit 5, incluse `SmartDispatchServiceTest` e `TurnoServiceTest`), metriche di codice e report JaCoCo finale.
+    * *WP13 (Documentazione di gestione, qualità e manutenzione):* completamento di questo documento (ciclo di vita, uso di GitHub, organizzazione del team), qualità (`2-Requisiti.md` sez. 7.3) e manutenzione/refactoring (`6-Maintenance.md`).
+    * *WP14 (Collaudo, presentazione e consegna):* scenari di collaudo end-to-end sui 3 OS del team (Windows, Linux, macOS), presentazione e rilascio tag `v1.0`.
 
 ### 3. Approccio Model-Driven Architecture (MDA)
 
@@ -45,7 +57,9 @@ Durante l'esecuzione effettiva del progetto si sono registrati alcuni lievi scos
 
 * **Approvazione formale del Project Plan (WP1):** sebbene la stesura interna fosse stata completata entro la scadenza pianificata del **9 novembre 2026**, la chiusura formale della *Issue* di approvazione su GitHub da parte dei docenti è avvenuta il **18 novembre 2026**. Tale slittamento amministrativo non ha tuttavia bloccato l'avanzamento operativo di WP2, WP3 e WP4, che sono stati portati avanti in parallelo secondo la scaletta interna.
 * **Parallelizzazione dei Work Package nella MS2:** per ottimizzare il tempo disponibile tra il 21 novembre e il 6 dicembre 2026, invece di eseguire WP5, WP6 e WP7 in stretta sequenza, il team ha sfruttato l'indipendenza delle dipendenze (tutte basate su WP4 già chiuso) per avviare in parallelo la modellazione comportamentale (WP5) e lo sviluppo del layer di dominio/persistenza (WP7), convergendo poi su WP8.
-
+* **Due pause accademiche e ripianificazione delle milestone:** rispetto alle 7–8 settimane continuative stimate nel Project Plan, il calendario ha subito uno slittamento dovuto a due pause concordate dal team: dal **25 ottobre al 5 novembre 2026** (esami parziali) e dal **10 al 23 dicembre 2026** (esami e consegne di altri corsi). Di conseguenza, **MS3** è stata spostata al **28 dicembre 2026** e **MS4** al **2 gennaio 2027**.
+* **Applicazione del piano di mitigazione rischi (R6 – MoSCoW):** per proteggere le scadenze e completare tutti i requisiti *Must-have* senza compromettere la qualità, durante la riunione del 4 dicembre 2026 la funzionalità opzionale *Could-have* **#93** è stata congelata, come previsto dalla strategia di gestione dei rischi del Project Plan (sezione 6).
+* **Svolgimento incrementale e anticipato di parte del WP13 (documentazione):** sebbene nel Project Plan il pacchetto **WP13** (*Documentazione di gestione, qualità e manutenzione*) fosse collocato formalmente in Fase 4 (**MS4**), la stesura e l'aggiornamento dei relativi documenti sono stati avviati e portati avanti in parallelo già durante **MS1–MS3** e completati in questa fase finale. Questa scelta ha permesso di ottimizzare i tempi, mantenere la documentazione costantemente allineata allo stato reale del codice e arrivare alla chiusura di **MS4** con il solo consolidamento finale delle metriche e delle revisioni.
 ### 5. Gestione delle Modifiche (Change Management)
 
 Eventuali modifiche ai requisiti, correzioni ai diagrammi UML o adeguamenti dello schema database emersi in corso d'opera vengono gestiti come **Change Request** tracciate tramite **GitHub Issues**:
@@ -72,7 +86,7 @@ Per garantire l'integrità del ramo principale (`main`) e favorire lo sviluppo p
 1. **Creazione di Branch dedicati:** per ogni issue o funzionalità (es. modellazione UML, implementazione del package `model`, persistenza DAO, interfaccia JavaFX) viene creato un branch dedicato a partire da `main`. 
 2. **Sviluppo incrementale:** le modifiche vengono registrate localmente tramite commit atomici e descrittivi (`git add`, `git commit`) e sincronizzate sul repository remoto (`git push`). 
 3. **Pull Request e Code Review:** al completamento di un'attività, lo sviluppatore apre una Pull Request verso `main` collegandola alla relativa issue; un altro membro del team effettua la **Code Review** verificando la compilazione, l'aderenza all'architettura e lo stile del codice prima di approvare ed eseguire il merge. 
-### Metriche del Repository *(da aggiornare a fine progetto)* 
+### Metriche del Repository (da aggiornare a fine progetto) 
 
 **Repository remoto:** `https://github.com/13Kari13/Progetto-ING`
 * **Numero totale di Commit:** `[X]` 

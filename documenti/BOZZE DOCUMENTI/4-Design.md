@@ -184,5 +184,25 @@ La progettazione dettagliata del sistema è documentata attraverso i diagrammi U
 * **Model-View-Controller — MVC (con Service Layer):** disaccoppia la rappresentazione dei dati (`model`) dalla presentazione grafica (`view` FXML) e dalla gestione degli eventi utente (`controller`), delegando l'orchestrazione delle regole di dominio al livello `service`. 
 ### Analisi della Complessità e Metriche del Codice *(da completare al termine dello sviluppo)* 
 
-* **Complessità Ciclomatica di McCabe:** calcolo sul metodo di validazione requisiti / riposo minimo:  
-* **Analisi Statica (PMD / SonarLint / JDepend):** 
+ **Analisi delle dipendenze tra package (`jdeps`):**
+ 
+  L'analisi statica è stata eseguita sul bytecode compilato (`target/classes`) tramite lo strumento ufficiale del JDK 21 `jdeps`  (STAN IDE non funzionava) e poi convertito in immagine tramite lo strumento Graphviz Online: 
+  
+  ```bash
+  jdeps -verbose:package -filter:none -dotoutput target/deps target/classes
+  ```
+
+Di seguito le metriche di accoppiamento e instabilità di Martin calcolate sulle dipendenze interne al namespace `it.unibg.smartrescue.*`:
+
+|**Package**|**Dipendenze entranti (Ca)**|**Dipendenze uscenti (Ce)**|**Instabilità (I=Ca+CeCe​)**|**Ruolo / Note**|
+|---|---|---|---|---|
+|**`model`**|4 (`controller`, `service`, `service.validazione`, `dao`)|0|0.00|**Totalmente stabile:** entità di dominio prive di dipendenze verso gli altri layer.|
+|**`database`**|2 (`controller`, `dao`)|1 (`service`)|0.33|Bassa instabilità; l'unica uscita verso `service` genera il ciclo.|
+|**`dao`**|3 (`controller`, `service`, `service.validazione`)|2 (`database`, `model`)|0.40|Layer di persistenza intermedio e bilanciato.|
+|**`service.validazione`**|2 (`controller`, `service`)|2 (`dao`, `model`)|0.50|Regole _Strategy_ isolate e riutilizzabili.|
+|**`service`**|2 (`controller`, `database`)|3 (`dao`, `model`, `service.validazione`)|0.60|Logica applicativa; la freccia entrante da `database` è dovuta a `DemoDataSeeder`.|
+|**`controller`**|0|5 (`service`, `service.validazione`, `dao`, `database`, `model`)|1.00|**Totalmente instabile:** punto d'ingresso GUI che orchestra i layer sottostanti.|
+
+- **Coerenza architetturale:** il package `model` è completamente indipendente dagli altri strati ($Ce = 0$, $I = 0$), mentre `controller` è il livello più instabile ($Ca = 0$, $I = 1$) coerentemente con il modello MVC/a strati.
+- **Nota sulla dipendenza circolare:** l'analisi ha rilevato un ciclo indiretto `service → dao → database → service`, causato da `DemoDataSeeder` (`database`) che richiama `AuthService` (`service`) per l'hashing SHA-256 delle password demo. La gestione di questo ciclo (risoluzione o mantenimento come debito tecnico) è tracciata anche in `6- Maintenance.md`.
+
