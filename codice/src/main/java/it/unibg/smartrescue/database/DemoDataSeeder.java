@@ -26,13 +26,6 @@ public class DemoDataSeeder {
     public static void inizializzaDatiDemoSeVuoto() {
         try {
             Connection conn = DatabaseManager.getConnection();
-            try (Statement st = conn.createStatement();
-                 ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM turno")) {
-                if (rs.next() && rs.getInt(1) > 0) {
-                    return; // Esistono già turni nel DB
-                }
-            }
-
             // 1. Utenti demo e ambulanza
             int idVol1 = inserisciUtenteSeAssente(conn, "Giulia", "Ferri", "giulia.ferri@cri.it", "VOLONTARIO", "volontario123");
             int idVol2 = inserisciUtenteSeAssente(conn, "Marco", "Bellini", "marco.bellini@cri.it", "VOLONTARIO", "volontario123");
@@ -44,6 +37,14 @@ public class DemoDataSeeder {
             assegnaQualificaSeAssente(conn, idAnna, "BLSD", "2025-05-01", "2027-05-01");
             assegnaQualificaSeAssente(conn, idAnna, "PAT_CRI_EM", "2021-09-12", "2026-09-12");
 
+            try (Statement st = conn.createStatement();
+                 ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM turno")) {
+                if (rs.next() && rs.getInt(1) > 0) {
+                    return; // Esistono già turni nel DB
+                }
+            }
+
+           
             int idMezzo = inserisciMezzoSeAssente(conn, "AMB-12", "CRI123BG", "AMBULANZA", "DISPONIBILE");
 
             YearMonth mese = YearMonth.now();

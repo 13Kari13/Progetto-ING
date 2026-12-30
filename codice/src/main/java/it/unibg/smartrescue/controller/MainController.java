@@ -1038,12 +1038,28 @@ public class MainController {
         task.setOnSucceeded(e -> {
             List<Turno> turni = task.getValue();
             VBox box = new VBox(16);
+            HBox header = new HBox(12);
+            header.setAlignment(Pos.CENTER_LEFT);
+            VBox titoli = new VBox(4);
             Label titolo = new Label("Pianificazione e riepilogo turni");
             titolo.getStyleClass().add("page-title");
             Label sub = new Label("Panoramica dei " + turni.size() + " turni registrati nel mese corrente su SQLite.");
             sub.setStyle("-fx-text-fill: #64748B;");
-            box.getChildren().addAll(titolo, sub);
+            titoli.getChildren().addAll(titolo, sub);
+            
+            Region spacer=new Region();
+            HBox.setHgrow(spacer, Priority.ALWAYS);
+            Button btnNuovoTurno = new Button("+ Nuovo turno");
+            btnNuovoTurno.setMinWidth(Region.USE_PREF_SIZE);
+            btnNuovoTurno.getStyleClass().add("btn-primary");
+            btnNuovoTurno.setOnAction(ev -> apriDialogNuovoTurno());
+            
+            header.getChildren().addAll(titoli, spacer, btnNuovoTurno);
+            box.getChildren().add(header);
 
+            if (turni.isEmpty()) {
+                box.getChildren().add(creaPlaceholder("Nessun turno", "Nessun turno pianificato per questo mese."));
+            } else {
             for (Turno t : turni) {
                 String nomeArea = (t.getAreaServizio() != null) ? t.getAreaServizio().getNome() : "Turno";
                 LivelloCopertura cov = t.calcolaCopertura();
@@ -1060,6 +1076,7 @@ public class MainController {
                         badgeCss
                 ));
             }
+            }
             ScrollPane scroll = new ScrollPane(box);
             scroll.setFitToWidth(true);
             scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
@@ -1070,6 +1087,109 @@ public class MainController {
             mostraErroreGenerico("Impossibile caricare i turni.");
         });
         avviaTaskInBackground(task);
+    }
+    
+    private void apriDialogNuovoTurno() {
+        List<AreaServizio> aree = areaDAO.trovaTutte();
+        List<Mezzo> mezzi = mezzoDAO.trovaTutti();
+
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Pianifica nuovo turno");
+        dialog.setHeaderText("Inserisci i dettagli del turno (FUN.27)");
+
+        javafx.scene.control.ComboBox<AreaServizio> cbArea = new javafx.scene.control.ComboBox<>();
+        cbArea.getItems().addAll(aree);
+        cbArea.setCellFactory(lv -> new javafx.scene.control.ListCell<>() {
+            @Override
+            protected void updateItem(AreaServizio item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : item.getNome() + " (" + item.getCategoria() + ")");
+            }
+        });
+        cbArea.setButtonCell(new javafx.scene.control.ListCell<>() {
+            @Override
+            protected void updateItem(AreaServizio item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : item.getNome());
+            }
+        });
+        if (!aree.isEmpty()) cbArea.getSelectionModel().selectFirst();
+
+        javafx.scene.control.DatePicker dpData = new javafx.scene.control.DatePicker(LocalDate.now().plusDays(1));
+        javafx.scene.control.TextField txtInizio = new javafx.scene.control.TextField("08:00");
+        javafx.scene.control.TextField txtFine = new javafx.scene.control.TextField("14:00");
+
+        javafx.scene.control.ComboBox<Mezzo> cbMezzo = new javafx.scene.control.ComboBox<>();
+        cbMezzo.getItems().add(null); // Nessun mezzo (attività di sede)
+        cbMezzo.getItems().addAll(mezzi);
+        cbMezzo.setCellFactory(lv -> new javafx.scene.control.ListCell<>() {
+            @Override
+            protected void updateItem(Mezzo item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty) setText(null);
+                else if (item == null) setText("Nessuno (attività di sede)");
+                else setText(item.getModello() + " [" + item.getTarga() + "] — " + item.getStato());
+            }
+        });
+        cbMezzo.setButtonCell(new javafx.scene.control.ListCell<>() {
+            @Override
+            protected void updateItem(Mezzo item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty) setText(null);
+                else if (item == null) setText("Nessuno (attività di sede)");
+                else setText(item.getModello() + " [" + item.getTarga() + "]");
+            }
+        });
+
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(10);
+        grid.setStyle("-fx-padding: 12;");
+        grid.addRow(0, new Label("Area di servizio:"), cbArea);
+        grid.addRow(1, new Label("Data:"), dpData);
+        grid.addRow(2, new Label("Ora inizio (HH:mm):"), txtInizio);
+        grid.addRow(3, new Label("Ora fine (HH:mm):"), txtFine);
+        grid.addRow(4, new Label("Mezzo (se richiesto):"), cbMezzo);
+
+        dialog.getDialogPane().setContent(grid);
+        ButtonType btnCrea = new ButtonType("Crea turno", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(btnCrea, ButtonType.CANCEL);
+
+        Optional<ButtonType> scelta = dialog.showAndWait();
+        if (scelta.isPresent() && scelta.get() == btnCrea) {
+            AreaServizio area = cbArea.getValue();
+            LocalDate data = dpData.getValue();
+            Mezzo mezzo = cbMezzo.getValue();
+
+            if (area == null || data == null) {
+                mostraErroreGenerico("Seleziona area di servizio e data.");
+                return;
+            }
+            if (mezzo != null && mezzo.getStato() != StatoMezzo.DISPONIBILE) {
+                mostraErroreGenerico("Il mezzo selezionato non è disponibile (" + mezzo.getStato() + ").");
+                return;
+            }
+
+            try {
+                java.time.LocalTime inizio = java.time.LocalTime.parse(txtInizio.getText().trim());
+                java.time.LocalTime fine = java.time.LocalTime.parse(txtFine.getText().trim());
+
+                Turno nuovo = new Turno();
+                nuovo.setAreaServizio(area);
+                nuovo.setData(data);
+                nuovo.setOraInizio(inizio);
+                nuovo.setOraFine(fine);
+                nuovo.setMezzo(mezzo);
+                nuovo.setStato(StatoTurno.INCOMPLETO);
+
+                turnoDAO.aggiorna(nuovo);
+                logger.info("Nuovo turno pianificato dall'admin: {} {}", area.getNome(), data);
+                mostraAdminTurni();
+            } catch (Exception ex) {
+                logger.error("Errore creazione nuovo turno", ex);
+                mostraErroreGenerico("Formato orario non valido (usa HH:mm, es. 08:00) oppure errore di salvataggio.");
+            }
+        }
     }
 
     @FXML
@@ -1104,9 +1224,23 @@ public class MainController {
                 if (u.getQualifiche() == null || u.getQualifiche().isEmpty()) {
                     qualTxt = "Nessuna qualifica registrata.";
                 } else {
+                	LocalDate oggi = LocalDate.now();
                     qualTxt = u.getQualifiche().stream()
-                            .map(q -> q.getQualifica().getCodice()
-                                    + (q.getDataScadenza() != null ? " (scad. " + q.getDataScadenza() + ")" : " (permanente)"))
+                    		.map(q -> {
+                                String stato = "VALIDA";
+                                if (q.getDataScadenza() != null) {
+                                    if (q.getDataScadenza().isBefore(oggi)) {
+                                        stato = "SCADUTA il " + q.getDataScadenza();
+                                    } else if (!q.getDataScadenza().isAfter(oggi.plusDays(30))) {
+                                        stato = "IN SCADENZA il " + q.getDataScadenza();
+                                    } else {
+                                        stato = "valida fino al " + q.getDataScadenza();
+                                    }
+                                } else {
+                                    stato = "permanente";
+                                }
+                                return q.getQualifica().getCodice() + " (" + stato + ")";
+                            })
                             .collect(Collectors.joining(" · "));
                 }
                 String ruoloCss = u.getRuolo() == RuoloUtente.AMMINISTRATORE ? "badge-red"
@@ -1129,6 +1263,7 @@ public class MainController {
             mostraErroreGenerico("Impossibile caricare i volontari.");
         });
         avviaTaskInBackground(task);
+        
     }
 
     @FXML
