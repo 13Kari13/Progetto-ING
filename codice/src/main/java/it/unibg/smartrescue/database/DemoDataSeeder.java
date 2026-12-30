@@ -112,7 +112,7 @@ public class DemoDataSeeder {
             ps.setString(1, nome);
             ps.setString(2, cognome);
             ps.setString(3, email);
-            ps.setString(4, it.unibg.smartrescue.service.AuthService.hashPassword(passwordChiaro));
+            ps.setString(4, it.unibg.smartrescue.util.PasswordUtil.hashPassword(passwordChiaro));
             ps.setString(5, ruolo);
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
