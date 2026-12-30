@@ -4,12 +4,10 @@ import it.unibg.smartrescue.dao.UtenteDAO;
 import it.unibg.smartrescue.dao.UtenteDAOImpl;
 import it.unibg.smartrescue.model.RuoloUtente;
 import it.unibg.smartrescue.model.Utente;
+import it.unibg.smartrescue.util.PasswordUtil;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 
 /**
  * Servizio di autenticazione (Login, Logout, Registrazione e Hashing password).
@@ -87,24 +85,7 @@ public class AuthService {
         SessioneUtente.getInstance().chiudiSessione();
     }
 
-    /**
-     * Calcola l'hash SHA-256 della password (NFR.8: nessuna password in chiaro).
-     */
     public static String hashPassword(String password) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] encodedHash = digest.digest(password.getBytes(StandardCharsets.UTF_8));
-            StringBuilder hexString = new StringBuilder(2 * encodedHash.length);
-            for (byte b : encodedHash) {
-                String hex = Integer.toHexString(0xff & b);
-                if (hex.length() == 1) {
-                    hexString.append('0');
-                }
-                hexString.append(hex);
-            }
-            return hexString.toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("Algoritmo SHA-256 non disponibile", e);
-        }
+        return PasswordUtil.hashPassword(password);
     }
 }

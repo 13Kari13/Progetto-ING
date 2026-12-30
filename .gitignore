@@ -5,3 +5,5 @@ target/
 *.db-wal
 *.db-shm
 codice/smart_rescue.db-wal
+*.db-wal
+*.db-shm
