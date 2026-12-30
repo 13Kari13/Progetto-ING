@@ -42,6 +42,16 @@ In accordo con la classificazione di Lientz e Swanson, durante lo sviluppo itera
 * **Intervento:** spostamento delle operazioni DB sul thread asincrono `SmartRescue-DB-Worker` tramite `javafx.concurrent.Task`.
 * **Beneficio:** maggiore reattività dell'interfaccia e separazione netta tra UI e accesso ai dati.
 
+### 2.6 Configurabilità parametrica della regola di riposo minimo – `DOM.7` *(Manutenzione adattiva / Evolutiva)*
+* **Problema:** La regola di riposo minimo tra i turni era inizialmente vincolata a una costante rigida (`final int ORE_RIPOSO_MINIMO = 8`), non conforme al requisito di flessibilità `DOM.7` e alle osservazioni emerse in sede di *code review*.
+* **Intervento:** Refactoring di `RegolaRiposoMinimo` tramite l'introduzione del doppio costruttore (standard a 8 ore e parametrizzato per soglie personalizzate) e aggiornamento della suite di test unitari `RegolaRiposoMinimoTest`.
+* **Beneficio:** Pieno rispetto del requisito non funzionale `DOM.7` e totale adattabilità del sistema a eventuali variazioni normative o disposizioni del comitato CRI.
+
+### 2.7 Persistenza e integrazione dei mezzi su SQLite – WP10 *(Manutenzione correttiva / Evolutiva)*
+* **Problema:** I moduli di gestione della flotta e delle dotazioni operavano inizialmente solo in memoria volatile (`RAM`), senza persistere le modifiche di stato o i parametri di bordo sul file di database `smart_rescue.db`.
+* **Intervento:** Sviluppo della classe `MezzoDAOImpl` per la mappatura relazionale con le tabelle `mezzo` e `dotazione` definite nello `schema.sql`, con aggiunta del test di integrazione su SQLite reale in `MezzoAssenzaTest`.
+* **Beneficio:** Salvataggio effettivo su file SQLite dei cambi di stato dei veicoli e della telemetria simulata, garantendo il rispetto del vincolo di persistenza `NFR.2` alla chiusura dell'applicazione.
+
 ## 3. Analisi delle dipendenze, debito tecnico e refactoring futuri
 
 * **Rimozione della dipendenza circolare (`service → dao → database → service`):** l'analisi statica del bytecode con `jdeps` ha evidenziato un ciclo indiretto tra package (documentato in `4-Design.md`), dovuto al fatto che `DemoDataSeeder` (in `database`) richiama `AuthService` (in `service`) per l'hashing SHA-256. Come previsto dalla teoria del corso (Cap. 12), i cicli aumentano l'accoppiamento e complicano test isolati e riuso. Il debito tecnico può essere risolto spostando `DemoDataSeeder` in `service` oppure estraendo la funzione di hashing in una classe di utilità priva di dipendenze verso gli altri layer.
