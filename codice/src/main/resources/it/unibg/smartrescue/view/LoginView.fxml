@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<StackPane xmlns="http://javafx.com/javafx/21"
+           xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="it.unibg.smartrescue.controller.LoginController"
+           stylesheets="@style.css"
+           prefWidth="1120" prefHeight="720"
+           style="-fx-background-color: #F4F6F9;">
+
+    <VBox maxWidth="400" maxHeight="520" spacing="14" alignment="CENTER_LEFT" styleClass="card">
+        <VBox spacing="4" alignment="CENTER">
+            <Label text="✚ Smart Rescue System" styleClass="page-title"/>
+            <Label text="Sede Croce Rossa Italiana · Accesso" style="-fx-text-fill: #64748B; -fx-font-size: 13px;"/>
+        </VBox>
+
+        <VBox spacing="6">
+            <Label text="Email" style="-fx-font-weight: bold; -fx-text-fill: #1E293B;"/>
+            <TextField fx:id="txtEmail" promptText="es. anna@cri.it"
+                       style="-fx-padding: 9 12; -fx-background-radius: 8; -fx-border-color: #CBD5E1; -fx-border-radius: 8;"/>
+        </VBox>
+
+        <VBox spacing="6">
+            <Label text="Password" style="-fx-font-weight: bold; -fx-text-fill: #1E293B;"/>
+            <PasswordField fx:id="txtPassword" promptText="Inserisci la password" onAction="#eseguiLogin"
+                           style="-fx-padding: 9 12; -fx-background-radius: 8; -fx-border-color: #CBD5E1; -fx-border-radius: 8;"/>
+        </VBox>
+
+        <Label fx:id="lblErrore" visible="false" managed="false" wrapText="true"
+               maxWidth="Infinity" styleClass="alert-error"/>
+
+        <Button fx:id="btnAccedi" text="Accedi" maxWidth="Infinity"
+                styleClass="btn-primary" onAction="#eseguiLogin"
+                style="-fx-padding: 10 16; -fx-font-size: 14px;"/>
+
+        <Label fx:id="lblStato" text="" style="-fx-text-fill: #0284C7; -fx-font-size: 12px;" alignment="CENTER" maxWidth="Infinity"/>
+
+        <VBox spacing="2" style="-fx-padding: 8 0 0 0; -fx-border-color: #E2E8F0; -fx-border-width: 1 0 0 0;">
+            <Label text="Account di prova:" style="-fx-font-weight: bold; -fx-font-size: 11px; -fx-text-fill: #64748B;"/>
+            <Label text="Volontario: anna@cri.it / volontario123" style="-fx-font-size: 11px; -fx-text-fill: #64748B;"/>
+            <Label text="Capoturno: paolo.gentile@cri.it / capoturno123" style="-fx-font-size: 11px; -fx-text-fill: #64748B;"/>
+            <Label text="Admin: admin@cri.it / admin123" style="-fx-font-size: 11px; -fx-text-fill: #64748B;"/>
+        </VBox>
+    </VBox>
+</StackPane>
