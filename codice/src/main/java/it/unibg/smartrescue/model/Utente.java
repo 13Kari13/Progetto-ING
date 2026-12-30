@@ -105,17 +105,15 @@ public class Utente {
         }
 
         for (Turno t : this.turni) {
-            if (t.getStato() == StatoTurno.ANNULLATO || t.getData() == null 
-                    || t.getOraInizio() == null || t.getOraFine() == null) {
-                continue;
-            }
+           if (t.getStato() == StatoTurno.ANNULLATO) {
+              continue;
+          }
 
-            LocalDateTime inizioEsistente = LocalDateTime.of(t.getData(), t.getOraInizio());
-            LocalDateTime fineEsistente = LocalDateTime.of(t.getData(), t.getOraFine());
-            // Gestione eventuale turno notturno che finisce il giorno dopo
-            if (!t.getOraFine().isAfter(t.getOraInizio())) {
-                fineEsistente = fineEsistente.plusDays(1);
-            }
+          LocalDateTime inizioEsistente = t.calcolaInizioDateTime();
+          LocalDateTime fineEsistente = t.calcolaFineDateTime();
+          if (inizioEsistente == null || fineEsistente == null) {
+              continue;
+          }
 
             // 1. Controllo sovrapposizione diretta con un turno già in corso
             if (!inizioEsistente.isAfter(inizioTurno) && fineEsistente.isAfter(inizioTurno)) {
