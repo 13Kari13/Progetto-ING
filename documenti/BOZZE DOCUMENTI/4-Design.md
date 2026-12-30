@@ -222,3 +222,37 @@ Di seguito le metriche di accoppiamento e instabilità di Martin calcolate sulle
 - **Coerenza architetturale:** il package `model` è completamente indipendente dagli altri strati ($Ce = 0$, $I = 0$), mentre `controller` è il livello più instabile ($Ca = 0$, $I = 1$) coerentemente con il modello MVC/a strati.
 - **Nota sulla dipendenza circolare:** l'analisi ha rilevato un ciclo indiretto `service → dao → database → service`, causato da `DemoDataSeeder` (`database`) che richiama `AuthService` (`service`) per l'hashing SHA-256 delle password demo. La gestione di questo ciclo (risoluzione o mantenimento come debito tecnico) è tracciata anche in `6- Maintenance.md`.
 
+**Complessità Ciclomatica di McCabe:**
+
+  È stata calcolata la complessità ciclomatica $CV = e - n + p + 1$ (con $p = 1$ per un singolo metodo) sul metodo `RegolaRiposoMinimo.valida(...)` (`DOM.1`/`DOM.7`), costruendone il grafo di flusso di controllo (CFG):
+  <img src="immagini/grafo_RegolaRiposoMinimo.png"alt="Grafo di controllo McCabe di RegolaRiposoMinimo.valida" width="140" >
+  
+  * **Calcolo strutturale (grafo ad alto livello, con condizioni composte come singolo nodo decisionale):**
+    * **Nodi ($n$):** 7 (nodi 1, 2, 3, 4, 5, 6 e `FINE`)
+    * **Archi ($e$):** 8
+    * **Componenti connesse ($p$):** 1
+    * **$CV = e - n + p + 1 = 8 - 7 + 1 + 1 = 3$** *(verifica: 2 `if` + 1 = 3 cammini linearmente indipendenti).*
+  * *(Nota: scomponendo in corto circuito gli operatori `||` presenti nei due `if` — 4 condizioni nel primo `if` e 2 nel secondo — il numero di predicati atomici sale a 6, portando $CV_{atomica} = 6 + 1 = 7$, valore comunque inferiore alla soglia critica di McCabe $CV \le 10$.)*
+
+  Di seguito un riepilogo della complessità strutturale (numero di istruzioni decisionali `if`/`for` + 1) dei principali metodi della logica di business:
+
+| Classe.Metodo | Istruzioni decisionali (`if` / `for`) | CV strutturale | Soglia (<= 10) | Suite JUnit collegata |
+| :--- | :---: | :---: | :---: | :--- |
+| **`RegolaRiposoMinimo.valida(...)`** | 2 (`if`, `if`) | **3** | OK | `RegolaRiposoMinimoTest` |
+| **`TurnoService.iscriviVolontario(...)`** | 4 (`if`, `if`, `for`, `if`) | **5** | OK | `TurnoServiceTest` |
+| **`SmartDispatchService.cercaSostitutiIdonei(...)`** | 4 (`if`, `if`, `for`, `if`) | **5** | OK | `SmartDispatchServiceTest` |
+| **`RegolaAssegnabilitaMezzo.valida(...)`** | 7 (`if`, `if`, `if`, `if`, `if`, `if`, `if`) | **8** | OK | `MezzoAssenzaTest` / `CasiLimiteValidazioneTest` |
+
+Tutti i metodi analizzati rientrano ampiamente nella soglia consigliata da McCabe (CV <= 10), confermando buona leggibilità, facilità di test e bassa propensione ai difetti.
+
+* **Analisi di `SmartDispatchService.cercaSostitutiIdonei(...)` (`FUN.24`):**
+
+<img src="immagini/grafo_cercaSostitutiIdonei.png" alt="Grafo di controllo McCabe di cercaSostitutiIdonei" width="350">
+
+* **Nodi (n):** 9 (nodi 1, 2, 3, 4, 5, 6, 7, 8 e `FINE`)
+* **Archi (e):** 12
+* **Componenti connesse (p):** 1
+* **CV = e - n + p + 1 = 12 - 9 + 1 + 1 = 5** *(verifica: 3 `if` + 1 `for` + 1 = 5 cammini linearmente indipendenti, coperti da `SmartDispatchServiceTest`).*
+
+
+// dobbiamo poi fare i grafi di  questi altri metodi e verificare il cv con i test che abbiamo fatto: TurnoService.iscriviVolontario(...), RegolaAssegnabilitaMezzo.valida(...)

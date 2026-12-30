@@ -4,21 +4,24 @@
     "type": "split",
     "children": [
       {
-        "id": "0314936612e0925f",
+        "id": "377d0f84e46cbbf9",
         "type": "tabs",
         "children": [
           {
-            "id": "0b464bc8da438090",
+            "id": "af16a6e66d06d57d",
             "type": "leaf",
             "state": {
               "type": "markdown",
               "state": {
-                "file": "2-Requisiti.md",
+                "file": "BOZZE DOCUMENTI/4-Design.md",
                 "mode": "source",
-                "source": false
+                "source": false,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null
               },
               "icon": "lucide-file",
-              "title": "2-Requisiti"
+              "title": "4-Design"
             }
           }
         ]
@@ -83,7 +86,7 @@
       }
     ],
     "direction": "horizontal",
-    "width": 300
+    "width": 350.58184814453125
   },
   "right": {
     "id": "f7319c0e72e386ea",
@@ -188,35 +191,37 @@
       "bases:Crea nuova Base": false
     }
   },
-  "active": "0b464bc8da438090",
+  "active": "af16a6e66d06d57d",
   "lastOpenFiles": [
-    "image1.md",
-    "2-Requisiti.md",
-    "BOZZE DOCUMENTI/2- Gestione del progetto.md",
+    "BOZZE DOCUMENTI/immagini/grafo_cercaSostitutiIdonei.png",
+    "BOZZE DOCUMENTI/immagini/grafo_RegolaRiposoMinimo.png",
+    "Immagini/test_mezzo_assenza_verde.png",
+    "Immagini/test_riposo_minimo_verde.png",
+    "Immagini/test_database_apptest_verde.png",
+    "Immagini/test_dao_utente_qualifica_verde.png",
+    "Immagini/test_conferma_capoturno_verde.png",
+    "Immagini/test_casi_limite_verde.png",
+    "Immagini/test_auth_service_verde.png",
+    "Immagini/report_jacoco_coverage_intermedio.png",
+    "Immagini",
+    "BOZZE DOCUMENTI/immagini/grafo_cercaSostitutiIdonei.html",
+    "BOZZE DOCUMENTI/immagini/grafo_cercaSostitutiIdonei_files/main.js.download",
+    "BOZZE DOCUMENTI/immagini/grafo_cercaSostitutiIdonei_files/hammer.min.js.download",
+    "BOZZE DOCUMENTI/immagini/grafo_cercaSostitutiIdonei_files/svg-pan-zoom.min.js.download",
+    "BOZZE DOCUMENTI/immagini/grafo_cercaSostitutiIdonei_files/viz-global.js.download",
+    "BOZZE DOCUMENTI/immagini/grafo_cercaSostitutiIdonei_files/lz-string.min.js.download",
+    "BOZZE DOCUMENTI/immagini/grafo_cercaSostitutiIdonei_files/ace.js.download",
+    "BOZZE DOCUMENTI/immagini/grafo_cercaSostitutiIdonei_files/mode-dot.js.download",
+    "BOZZE DOCUMENTI/immagini/grafo_cercaSostitutiIdonei_files/theme-twilight.js.download",
+    "immagini/grafo_RegolaRiposoMinimo.md",
     "BOZZE DOCUMENTI/4-Design.md",
+    "Immagini/grafo_RegolaRiposoMinimo.md",
+    "BOZZE DOCUMENTI/2- Gestione del progetto.md",
     "BOZZE DOCUMENTI/5- Testing.md",
     "BOZZE DOCUMENTI/6- Maintenance.md",
-    "BOZZE DOCUMENTI/immagini/Kanban Board.png",
-    "BOZZE DOCUMENTI/immagini/Kanban Board.png",
-    "Pasted image 20261129203702.png",
-    "BOZZE DOCUMENTI/Qualifiche e regole turni.md",
-    "UML/Diagramma dei Componenti/ComponentDiagram.svg.pdf",
-    "UML/Diagramma delle classi/diagramma_classi.svg",
-    "UML/Diagramma delle classi/diagramma_classi.png",
-    "UML/Diagramma delle classi/diagramma_classi.jpg",
-    "UML/Diagrammadiattività/ActivityDiagram.svg",
-    "UML/Diagrammadiattività/ActivityDiagram.png",
-    "UML/Diagrammadiattività/ActivityDiagram.pdf",
-    "UML/Diagrammadiattività/ActivityDiagram.mdj",
-    "UML/Diagrammadiattività",
-    "UML/Diagramma di comunicazione/CommunicationDiagram.pdf",
-    "UML/Diagramma di comunicazione/CommunicationDiagram.svg",
-    "UML/Diagramma di comunicazione/CommunicationDiagram.png",
-    "UML/Diagramma di comunicazione/CommunicationDiagram.mdj",
-    "UML/Diagramma di comunicazione",
-    "UML/Diagramma di Sequenza/SequenceDiagram.mdj",
-    "UML/Diagramma di Sequenza/IscrizioneTurno_UC5.pdf",
-    "UML/Diagramma di Sequenza",
-    "1-ProjectPlan.md"
+    "1-ProjectPlan.md",
+    "2-Requisiti.md",
+    "image1.md",
+    "BOZZE DOCUMENTI/Qualifiche e regole turni.md"
   ]
 }
