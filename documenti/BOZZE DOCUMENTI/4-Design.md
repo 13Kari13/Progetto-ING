@@ -220,7 +220,7 @@ Di seguito le metriche di accoppiamento e instabilità di Martin calcolate sulle
 |**`controller`**|0|5 (`service`, `service.validazione`, `dao`, `database`, `model`)|1.00|**Totalmente instabile:** punto d'ingresso GUI che orchestra i layer sottostanti.|
 
 - **Coerenza architetturale:** il package `model` è completamente indipendente dagli altri strati ($Ce = 0$, $I = 0$), mentre `controller` è il livello più instabile ($Ca = 0$, $I = 1$) coerentemente con il modello MVC/a strati.
-- **Nota sulla dipendenza circolare:** l'analisi ha rilevato un ciclo indiretto `service → dao → database → service`, causato da `DemoDataSeeder` (`database`) che richiama `AuthService` (`service`) per l'hashing SHA-256 delle password demo. La gestione di questo ciclo (risoluzione o mantenimento come debito tecnico) è tracciata anche in `6- Maintenance.md`.
+- **Nota sulla dipendenza circolare:** l'analisi ha rilevato un ciclo indiretto `service → dao → database → service`, causato da `DemoDataSeeder` (`database`) che richiama `AuthService` (`service`) per l'hashing SHA-256 delle password demo. Tale ciclo è stato poi risolto tramite il refactoring documentato in 6-Maintenance.md, spostando l'hashing nella classe indipendente PasswordUtil (package it.unibg.smartrescue.util).
 
 **Complessità Ciclomatica di McCabe:**
 
@@ -239,9 +239,9 @@ Di seguito le metriche di accoppiamento e instabilità di Martin calcolate sulle
 | Classe.Metodo | Istruzioni decisionali (`if` / `for`) | CV strutturale | Soglia (<= 10) | Suite JUnit collegata |
 | :--- | :---: | :---: | :---: | :--- |
 | **`RegolaRiposoMinimo.valida(...)`** | 2 (`if`, `if`) | **3** | OK | `RegolaRiposoMinimoTest` |
-| **`TurnoService.iscriviVolontario(...)`** | 4 (`if`, `if`, `for`, `if`) | **5** | OK | `TurnoServiceTest` |
+| **`TurnoService.iscriviVolontario(...)`** | 5 (`if`, `if`, `for`, `if`, `if`) | **6** | OK | `TurnoServiceTest` / `SeriveCoperturaRamiTest` |
 | **`SmartDispatchService.cercaSostitutiIdonei(...)`** | 4 (`if`, `if`, `for`, `if`) | **5** | OK | `SmartDispatchServiceTest` |
-| **`RegolaAssegnabilitaMezzo.valida(...)`** | 7 (`if`, `if`, `if`, `if`, `if`, `if`, `if`) | **8** | OK | `MezzoAssenzaTest` / `CasiLimiteValidazioneTest` |
+| **`RegolaAssegnabilitaMezzo.valida(...)`** | 7 (`if`, `if`, `if`, `if`, `if`, `if`, `if`) | **8** | OK | `TurnoServiceTest` / `SeriveCoperturaRamiTest` |
 
 Tutti i metodi analizzati rientrano ampiamente nella soglia consigliata da McCabe (CV <= 10), confermando buona leggibilità, facilità di test e bassa propensione ai difetti.
 
@@ -254,5 +254,35 @@ Tutti i metodi analizzati rientrano ampiamente nella soglia consigliata da McCab
 * **Componenti connesse (p):** 1
 * **CV = e - n + p + 1 = 12 - 9 + 1 + 1 = 5** *(verifica: 3 `if` + 1 `for` + 1 = 5 cammini linearmente indipendenti, coperti da `SmartDispatchServiceTest`).*
 
+#### Complessità Ciclomatica aggregata per package (JaCoCo)
 
-// dobbiamo poi fare i grafi di  questi altri metodi e verificare il cv con i test che abbiamo fatto: TurnoService.iscriviVolontario(...), RegolaAssegnabilitaMezzo.valida(...)
+A completamento del calcolo strutturale sui singoli metodi critici, il report JaCoCo (`codice/target/site/jacoco/index.html`, conteggio atomico delle condizioni) mostra una complessità complessiva di **962** su **432 metodi** (media di **2,23** per metodo sull'intero progetto):
+
+| Package | Classi | Metodi | Righe eseguibili (LOC) | Complessità atomica (`Cxty`) | Media `Cxty` / metodo |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `it.unibg.smartrescue.service.validazione` | 4 | 16 | 86 | 52 | 3,25 |
+| `it.unibg.smartrescue.service` | 7 | 49 | 283 | 184 | 3,76 |
+| `it.unibg.smartrescue.model` | 19 | 193 | 499 | 288 | 1,49 |
+| `it.unibg.smartrescue.dao` | 7 | 44 | 575 | 112 | 2,55 |
+| `it.unibg.smartrescue.database` | 2 | 11 | 163 | 44 | 4,00 |
+| `it.unibg.smartrescue.util` | 1 | 1 | 13 | 4 | 4,00 |
+| `it.unibg.smartrescue.controller` | 18 | 118 | 1.110 | 278 | 2,36 |
+| **Totale progetto** | **58** | **432** | **2.729** | **962** | **2,23** |
+
+#### Analisi Statica del Codice con PMD (`target/pmd.xml`)
+
+L'analisi statica del codice sorgente (`src/main/java`) è stata eseguita tramite **PMD 7.7.0** (`maven-pmd-plugin 3.26.0`, target Java 21, `mvn pmd:pmd`). Lo strumento ha rilevato **0 violazioni critiche o bloccanti** (Priority 1 e 2), **0 anomalie di sicurezza o multithreading** e **23 violazioni minori** su 14 dei 39 file analizzati:
+
+| Priorità PMD | Categoria (Ruleset) | Regola violata | Occorrenze | File coinvolti |
+| :---: | :--- | :--- | :---: | :--- |
+| **3 (Media)** | Best Practices | `UnusedPrivateMethod` | 3 | `LoginController` (1), `MainController` (2) |
+| **3 (Media)** | Design | `CollapsibleIfStatements` | 3 | `PosizioneTurno` (1), `Utente` (1), `SmartDispatchService` (1) |
+| **3 (Media)** | Error Prone | `EmptyCatchBlock` | 2 | `TurnoDAOImpl.aggiorna` (2) |
+| **4 (Bassa)** | Code Style | `UnnecessaryImport` | 10 | `App` (3), `PosizioneRequisito` (2), `AreaServizio` (1), `Configurazione` (1), `Notifica` (1), `Qualifica` (1), `UtenteQualifica` (1) |
+| **4 (Bassa)** | Code Style | `UselessParentheses` | 5 | `MainController` (4), `Dotazione` (1) |
+| **Totale** | | | **23** | **14 file su 39 analizzati** |
+
+**Valutazione delle segnalazioni rilevate:**
+* **Falsi positivi JavaFX (`UnusedPrivateMethod`):** i 3 metodi privati segnalati (`LoginController.eseguiLogin`, `MainController.mostraAdminVolontari`, `MainController.eseguiLogout`) sono in realtà handler invocati dinamicamente tramite file `.fxml` (`@FXML`).
+* **Artefatti generati da StarUML (`UnnecessaryImport`):** gli import `java.util.*` e `java.time.*` inutilizzati nelle classi di `model` derivano dal forward engineering iniziale e non influiscono sulla logica applicativa.
+* **Miglioramenti per il refactoring (`#103`):** gli unici spunti tecnici reali riguardano l'accorpamento dei 3 `if` annidati (`CollapsibleIfStatements`) e la sostituzione dei 2 `EmptyCatchBlock` in `TurnoDAOImpl.aggiorna` con log dedicati tramite Log4j 2.
