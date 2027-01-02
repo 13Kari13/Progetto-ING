@@ -9,11 +9,11 @@ Il diagramma dei casi d’uso definisce le funzionalità esposte dal sistema **S
 * **Capoturno:** monitora la copertura dei turni e la disponibilità dei mezzi e delle dotazioni di bordo, gestisce le assenze dell’ultimo minuto e utilizza la funzione di sostituzione rapida (*Smart Dispatch*) per assegnare volontari idonei alle posizioni scoperte. 
 * **Amministratore:** eredita le capacità operative di gestione e amministra le anagrafiche di sistema (utenti, qualifiche, aree di servizio, flotta mezzi e parametri configurabili).
 
-![[UserCase_Diagram_v4_pdf.pdf]]
+![Diagramma dei Casi d'Uso](UML/Diagramma%20dei%20casi%20d'uso/UseCaseDiagram.png)
 
 ## Class Diagram
 
-![[diagramma_classi.svg]]
+![Diagramma delle Classi](UML/Diagramma%20delle%20classi/diagramma_classi.png)
 ### Classi generate automaticamente da StarUML v5 e classi manuali
 
 Dal Diagramma delle Classi (documenti/UML/Diagramma delle classi/diagramma_classi.mdj) sono state generate automaticamente da StarUML v5 le seguenti 19 entità Java nel package it.unibg.smartrescue.model (integrate con piccoli adattamenti manuali per gli import e i commenti Javadoc):
@@ -47,7 +47,8 @@ Le 11 classi di dominio corrispondono 1-a-1 alle 11 tabelle definite in codice/s
 
 Il ciclo di vita dell’entità Turno è modellato tramite una macchina a stati finiti (automa di Mealy) basata sull’enumerazione StatoTurno (INCOMPLETO, CONFERMATO, OPERATIVO, CONCLUSO, ANNULLATO). Le transizioni di stato sono governate da eventi applicativi o temporali, guardie di validazione sul dominio (Turno, PosizioneTurno, Utente, Mezzo) e invocazioni dei relativi metodi di business.
 
-![[diagramma_stati_turno.svg]]
+![Diagramma di Stato Turno](UML/Diagramma%20degli%20stati/Turno/diagramma_stati_turno.png)
+
 ##### Stati del Ciclo di Vita (StatoTurno)
 
 | Stato | Tipo | Descrizione e Invarianti |
@@ -70,7 +71,7 @@ Il ciclo di vita dell’entità Turno è modellato tramite una macchina a stati 
 #### 2. Diagramma di Stato: Mezzo
 
 Il ciclo di vita dell’entità Mezzo è modellato tramite una macchina a stati finiti basata sull’enumerazione StatoMezzo (DISPONIBILE, IN_SERVIZIO, IN_MANUTENZIONE, FUORI_SERVIZIO), che governa l’impiego operativo e lo stato manutentivo dei veicoli della flotta.
-![[diagramma_stati_turno.svg]]
+![Diagramma di Stato Mezzo](UML/Diagramma%20degli%20stati/Mezzo/diagramma_stati_mezzo.png)
 
 ##### Stati del Ciclo di Vita (StatoMezzo)
 
@@ -93,7 +94,8 @@ Il ciclo di vita dell’entità Mezzo è modellato tramite una macchina a stati 
 #### 3. Diagramma di Stato: Dotazione
 
 Il ciclo di vita dell’entità Dotazione è modellato tramite una macchina a stati finiti basata sull’enumerazione StatoDotazione (CONFORME, IN_SCADENZA, SCADUTA, DA_SOSTITUIRE), che monitora la validità temporale e l’integrità dei presidi sanitari installati a bordo dei mezzi.
-![[diagramma_stati_dotazione.svg]]
+![Diagramma di Stato Dotazione](UML/Diagramma%20degli%20stati/Dotazione/diagramma_stati_dotazione.png)
+
 ##### Stati del Ciclo di Vita (StatoDotazione)
 
 | Stato | Tipo | Descrizione e Invarianti |
@@ -121,7 +123,7 @@ Il diagramma di sequenza **IscrizioneTurno_UC5** descrive l’interazione tra i 
 * **Validazione requisiti:** alla richiesta di iscrizione, TurnoService verifica l’idoneità del volontario (verificaRequisiti). Se i vincoli non sono rispettati, IscrizioneController mostra un messaggio di errore dettagliato sulla vista. 
 * **Assegnazione atomica (alt salvataggioDB):** se i requisiti sono validi, PosizioneTurnoDAO esegue un aggiornamento condizionale su SQLite (UPDATE ... WHERE idVolontario IS NULL) per evitare conflitti concorrenti. Se la riga viene aggiornata (righeModificate == 1), l’iscrizione viene confermata e lo stato del turno aggiornato; in caso contrario, viene notificato che la posizione è già stata occupata.
 
-![[IscrizioneTurno_UC5.pdf]]
+![Diagramma di Sequenza Iscrizione Turno UC5](UML/Diagramma%20di%20Sequenza/IscrizioneTurno_UC5.png)
 
 ---
 ## Activity Diagram
@@ -131,7 +133,7 @@ Il diagramma di attività descrive il flusso decisionale e i controlli di valida
 * **Controlli sequenziali di idoneità:** alla richiesta inoltrata dalla UI, il service verifica in cascata il rispetto del riposo minimo di 8 ore (DOM.1), il possesso delle qualifiche richieste da PosizioneTurno (DOM.2) e la loro validità alla data del turno (FUN.12)
 * **Gestione esiti:** al primo vincolo non soddisfatto il flusso termina notificando alla UI la specifica causa di blocco; se tutti i controlli hanno esito positivo, il volontario viene assegnato, il layer DAO aggiorna copertura e stato del turno (INCOMPLETO / CONFERMATO) e viene inviata la notifica di conferma
 
-![[ActivityDiagram.svg]]
+![Diagramma di Attività](UML/Diagramma%20di%20attivita/ActivityDiagram.png)
 
 ---
 ## Component Diagram 
@@ -142,15 +144,17 @@ Il diagramma dei componenti rappresenta l’architettura **Component-based a 3 L
 * **Business Logic e Persistenza:** il Service Layer orchestra le regole di dominio e delega l’accesso ai dati attraverso IDAO al DAO Persistence Layer, che comunica con SQLite Database (smart_rescue.db) tramite driver JDBC / SQL
 * **Logging trasversale:** Log4j Framework viene utilizzato sia dal Service Layer sia dal DAO Persistence Layer per il tracciamento e l’audit di sistema
 
-![[ComponentDiagram.svg.pdf]]
+![Diagramma dei Componenti](UML/Diagramma%20dei%20Componenti/ComponentDiagram.png)
 
 ## Package Diagram
 
-Il diagramma dei package mostra la suddivisione modulare del codice sorgente nel namespace *it.unibg.smartrescue* :
-* **Separazione dei layer:** view si collega a controller, che delega a service; quest’ultimo gestisce le entità passive di model e interroga dao, il quale si appoggia a database (SQLite JDBC)
-* **Assenza di cicli:** le dipendenze seguono un flusso rigorosamente unidirezionale (DAG) nel rispetto del principio ADP (*Acyclic Dependencies Principle*), garantendo isolamento tra interfaccia utente e persistenza e tracciamento centralizzato tramite org.apache.logging.log4j
+## Package Diagram
 
-![[PackageDiagram.svg.pdf]]
+Il diagramma dei package mostra la suddivisione modulare del codice sorgente nel namespace *it.unibg.smartrescue* (allineata all'analisi statica `jdeps`):
+* **Separazione dei layer:** `view` e `controller` orchestrano i layer sottostanti (`service`, `service.validazione`, `dao`, `database`, `model`), mentre le entità di `model` e le utilità in `util` (`PasswordUtil`) restano prive di dipendenze verso gli altri layer applicativi.
+* **Assenza di cicli:** le dipendenze seguono un grafo rigorosamente unidirezionale (DAG) nel rispetto del principio ADP (*Acyclic Dependencies Principle*), dopo aver eliminato il ciclo iniziale `database → service` tramite `util.PasswordUtil`, con tracciamento centralizzato tramite `org.apache.logging.log4j`.
+
+![Diagramma dei Package](UML/Diagramma%20dei%20Package/PackageDiagram.png)
 
 ---
 # Comunication Diagram
@@ -159,7 +163,8 @@ Il diagramma di comunicazione **CommunicationDiagram_SmartDispatch** illustra la
 
 * **Ricerca candidati idonei (messaggi 1–5):** alla selezione di una posizione scoperta su CapoturnoUI, TurnoController delega a SmartDispatchService il recupero dei requisiti da Turno e l’estrazione dei volontari compatibili tramite UtenteDAO, restituendo alla vista la lista dei candidati
 * **Conferma e notifica (messaggi 6–8):** una volta confermato il sostituto, TurnoController finalizza l’assegnazione su Turno e attiva NotificaService per inviare l’avviso al volontario selezionato
-![[CommunicationDiagram.svg]]
+![Diagramma di Comunicazione Smart Dispatch](UML/Diagramma%20di%20comunicazione/CommunicationDiagram.png)
+
 # Software Architecture
 
 L'architettura di **Smart Rescue System** è progettata secondo uno stile **Component-based a 3 Layer** (Presentation, Business Logic, Data Access) integrato con il pattern architetturale **MVC**, al fine di garantire separazione delle responsabilità, manutenibilità e testabilità isolata dei moduli. 
